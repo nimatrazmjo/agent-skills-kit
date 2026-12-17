@@ -5,6 +5,8 @@ description: Framework-neutral backend rules (layering, validation, errors, auth
 
 # Backend Core
 
+Folder layout: framework skill `references/structure.md`; repo layout: skill `project-structure`.
+
 Framework-specific patterns are in `nestjs` / `fastapi` / `django`; language rules in `typescript` (NestJS) or `python` (FastAPI, Django) — always load the language skill too. This file only holds rules true for all.
 
 ## Layering

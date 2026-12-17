@@ -10,6 +10,7 @@ description: Helm chart hard rules.
 Details: load skills `helm` + `kubernetes` + `devops-core`.
 
 MUST
+- Follow the folder layout in skill `helm` `references/structure.md`; one template file per kind.
 - `apiVersion: v2`; bump chart `version` on every change; pinned dependencies + committed `Chart.lock`.
 - Every value documented in `values.yaml` and typed in `values.schema.json`; per-env files contain overrides only.
 - Names/labels from `_helpers.tpl`; `toYaml | nindent`; `required` for mandatory values; `.Release.Namespace`.

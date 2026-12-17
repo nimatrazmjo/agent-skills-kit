@@ -10,6 +10,7 @@ description: Argo CD / GitOps hard rules.
 Details: load skills `argocd` + `kubernetes` + `devops-core`.
 
 MUST
+- Follow the GitOps layout in skill `argocd` `references/structure.md`.
 - Config repo separate from app source; Git is the source of truth.
 - Apps in a team `AppProject` with restricted `sourceRepos`/`destinations`.
 - `targetRevision` pinned per environment (tag/commit for prod); sync waves for ordering; `PreSync` hooks for migrations.

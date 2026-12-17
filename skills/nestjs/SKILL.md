@@ -5,6 +5,8 @@ description: NestJS backend patterns — feature modules, thin controllers, serv
 
 # NestJS
 
+Folder layout (modular; hexagonal for complex modules; tests in `test/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
+
 **Builds on `typescript`** (strict+, no `any`/casts, typescript-eslint, Prettier, pnpm, Vitest). Load it too.
 
 Check package.json: `@nestjs/core` version, ORM (`@prisma/client`, `typeorm`, `@mikro-orm/*`, `mongoose`), `@nestjs/swagger`, `@nestjs/config`. Follow what exists.
@@ -17,21 +19,7 @@ Check package.json: `@nestjs/core` version, ORM (`@prisma/client`, `typeorm`, `@
 - Typed injection tokens: `InjectionToken`/`Symbol` + interface, not string tokens.
 
 ## Structure
-```
-src/
-  orders/
-    orders.module.ts
-    orders.controller.ts      # HTTP only
-    orders.service.ts         # business rules
-    orders.repository.ts      # data access (if ORM needs wrapping)
-    dto/create-order.dto.ts
-    entities/ or domain types
-    orders.controller.spec.ts / orders.service.spec.ts
-  common/  (filters, guards, interceptors, pipes)
-  config/
-  main.ts
-test/  (e2e)
-```
+Full tree and dependency rules: `references/structure.md`.
 One feature = one module. Export only what other modules need.
 
 ## Bootstrap (main.ts)
@@ -64,7 +52,7 @@ app.enableShutdownHooks();
 ## Testing
 - **Vitest** with `unplugin-swc` (esbuild alone does not emit decorator metadata, which Nest DI needs): `.swcrc` with `legacyDecorator` + `decoratorMetadata`, `swc.vite({ module: { type: 'es6' } })` in `vitest.config.ts`, separate `vitest.config.e2e.ts`. New ESM Nest projects may already ship this setup — check first.
 - Unit: `Test.createTestingModule({ providers: [OrdersService, { provide: OrdersRepository, useValue: fakeRepo }] })`.
-- E2E: `test/*.e2e-spec.ts`, boot `AppModule` with real test DB, `supertest` against `app.getHttpServer()`. Apply the same global pipes/filters as main.ts.
+- E2E: `test/e2e/*.e2e-spec.ts`, boot `AppModule` with real test DB, `supertest` against `app.getHttpServer()`. Apply the same global pipes/filters as main.ts.
 
 ## Do not
 Business logic in controllers · return entities · `process.env` in services · disable ValidationPipe whitelist · `any` DTOs or `any` in services · `@Inject('string')` tokens · catch-and-swallow errors · `forwardRef` as a fix for bad module design.

@@ -5,6 +5,8 @@ description: GitHub Actions workflow best practices and security hardening — l
 
 # GitHub Actions
 
+CI folder layout (incl. GitLab/Azure equivalents): read `references/structure.md`.
+
 ## Security (must)
 - Top-level `permissions: {}` or `contents: read`; grant more per job only (`id-token: write` for OIDC, `packages: write`, `pull-requests: write`).
 - Pin every third-party action to a **full commit SHA** with the version as comment: `uses: actions/checkout@<40-char-sha> # v4.x.y`. Renovate/Dependabot keeps them updated. Org/repo policy can enforce SHA pinning.

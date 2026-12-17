@@ -5,6 +5,8 @@ description: React (18/19) patterns — function components, hooks rules, state 
 
 # React
 
+Folder layout (feature-based, Next.js variant, tests in `test/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
+
 **Builds on `typescript`** (strict+, no `any`/casts, Zod at boundaries, typescript-eslint, Prettier, pnpm, Vitest). Load it too. `.tsx` only, no `.jsx`.
 
 First check package.json: `react` version, `next` (App Router if `app/` dir), React Compiler (`babel-plugin-react-compiler`), data lib (`@tanstack/react-query`, `swr`), form lib (`react-hook-form`), state lib (`zustand`, `redux`). Follow what the project already uses.

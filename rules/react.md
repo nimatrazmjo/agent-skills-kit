@@ -10,6 +10,7 @@ description: React hard rules for files in React projects.
 Details and examples: load skills `react` + `typescript`.
 
 MUST
+- Follow the folder layout in skill `react` `references/structure.md`: `app/`, `features/<f>/{api,components,hooks,routes}`, shared `components/ lib/ utils/`; features never import each other; tests under `test/`.
 - Function components with a named props type; `.tsx` only; extend natives with `ComponentProps<'x'>`.
 - Hooks only at top level; keep `react-hooks` lint on with `exhaustive-deps`.
 - Derive values during render; server data via the query lib / framework loader / server components; URL state in search params.

@@ -10,6 +10,7 @@ description: Kubernetes manifest hard rules.
 Details: load skills `kubernetes` + `devops-core`.
 
 MUST
+- Follow the folder layout in skill `kubernetes` `references/structure.md`: `base/`, `overlays/<env>/`, `cluster/`; one file per kind.
 - `app.kubernetes.io/*` labels; selectors without `version`.
 - Requests for cpu+memory, memory limit; readiness + liveness (+ startup) probes.
 - Restricted security context: `runAsNonRoot`, `seccompProfile: RuntimeDefault`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem`, drop `ALL` capabilities.

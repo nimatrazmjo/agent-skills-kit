@@ -10,6 +10,7 @@ description: Azure Pipelines hard rules.
 Details: load skills `azure-pipelines` + `devsecops`.
 
 MUST
+- Templates in `.azure-pipelines/templates/{steps,jobs,stages}/`.
 - YAML pipelines; reuse via templates with typed `parameters`; template repos pinned to a ref.
 - Deploy only in `deployment` jobs with `environment:` approvals/checks.
 - Service connections with workload identity federation; secrets from Key Vault-linked variable groups.

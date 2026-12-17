@@ -5,14 +5,10 @@ description: Ansible best practices — inventory and group_vars layout, roles w
 
 # Ansible
 
+Folder layout: read `references/structure.md`.
+
 ## Layout
-```
-ansible.cfg
-inventories/{dev,prod}/{hosts.yml,group_vars/,host_vars/}
-playbooks/site.yml, playbooks/<purpose>.yml
-roles/<role>/{defaults,vars,tasks,handlers,templates,files,meta}/main.yml
-collections/requirements.yml          # pinned versions
-```
+Full tree and dependency rules: `references/structure.md`.
 - Inventory per environment; never mix prod and dev in one inventory.
 - Variables: role `defaults/` (overridable) < `group_vars` < `host_vars`. Prefix role variables with the role name (`nginx_port`).
 

@@ -5,6 +5,8 @@ description: Angular (v17+) patterns — standalone components, signals, input()
 
 # Angular (modern, v17+)
 
+Folder layout (feature-based, core/shared/features, tests in `test/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
+
 **Builds on `typescript`** (strict+, no `any`/casts, Zod at boundaries, typescript-eslint, Prettier, pnpm). Load it too.
 
 First read `@angular/core` version in package.json. Rules below marked (vN+) apply only from that version.

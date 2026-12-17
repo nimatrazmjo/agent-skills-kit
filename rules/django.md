@@ -10,6 +10,7 @@ description: Django/DRF hard rules for files in Django projects.
 Details and examples: load skills `django` + `python` + `backend-core`.
 
 MUST
+- Follow the folder layout in skill `django` `references/structure.md`: apps per domain with `services.py`/`selectors.py`; hexagonal for complex apps; import-linter contracts; tests under `tests/`.
 - Apps per domain; writes in `services.py` (`@transaction.atomic`, keyword-only args), complex reads in `selectors.py`.
 - Typed with `django-stubs` + `djangorestframework-stubs`; `QuerySet[Model]` return types.
 - DRF: serializers validate input; thin views; `permission_classes` on every view + object-level checks; `get_queryset` filtered by user.

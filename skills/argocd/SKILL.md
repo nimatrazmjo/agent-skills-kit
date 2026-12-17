@@ -5,16 +5,13 @@ description: Argo CD GitOps best practices — separate config repo, Application
 
 # Argo CD (GitOps)
 
+GitOps repo layout: read `references/structure.md`.
+
 Manifests themselves follow `kubernetes` / `helm`. This skill covers delivery.
 
 ## Repos
 - **Separate config repo** (or separate dir with separate write access) from app source: CI updates image tags there without build loops; commit access to app code != deploy access.
-- Layout example:
-  ```
-  bootstrap/root-app.yaml              # app-of-apps or ApplicationSet root
-  projects/<team>.yaml                 # AppProject
-  apps/<app>/base, apps/<app>/overlays/{dev,staging,prod}   # Kustomize or Helm values
-  ```
+- Layout: `references/structure.md`.
 - Git is the source of truth: no `kubectl apply`/`edit` to managed resources (selfHeal will revert, and drift hides changes).
 
 ## Applications

@@ -5,25 +5,14 @@ description: Django and Django REST Framework patterns — apps per domain, mode
 
 # Django + DRF
 
+Folder layout (apps per domain; hexagonal for complex apps; tests in `tests/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
+
 **Builds on `python`** (3.12+, mypy --strict, ruff, uv, pytest). Load it too.
 
 Check: `django` version, `djangorestframework`, `drf-spectacular`, `django-filter`, `pytest-django`, settings layout. Follow what exists.
 
 ## Structure
-```
-project/settings/{base,dev,prod}.py     # env via django-environ or os.environ in ONE place
-apps/orders/
-  models.py
-  services.py      # write operations / business rules
-  selectors.py     # read queries (optional, for complex reads)
-  serializers.py
-  views.py         # DRF views/viewsets
-  urls.py
-  permissions.py
-  admin.py
-  migrations/
-  tests/
-```
+Full tree and dependency rules: `references/structure.md`.
 One app per bounded domain. Custom `User` model from day one (`AUTH_USER_MODEL`).
 
 ## Typing specifics

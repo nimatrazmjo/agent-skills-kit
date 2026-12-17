@@ -10,6 +10,7 @@ description: Testing hard rules for Python test files.
 Details: skills `python` + the framework skill (`fastapi`, `django`) + `backend-core`.
 
 MUST
+- Tests live in `tests/unit` (mirrors the package), `tests/integration`, `tests/e2e`; fixtures in `tests/conftest.py`, factories in `tests/factories`.
 - pytest style: plain functions, fixtures in `conftest.py`, `pytest.mark.parametrize` for cases.
 - Test behaviour through public APIs: FastAPI via `httpx.AsyncClient` + `dependency_overrides`; Django via `APIClient` + `@pytest.mark.django_db`.
 - Real test database (transaction rollback per test or container); factories for data.

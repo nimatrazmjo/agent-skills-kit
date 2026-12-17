@@ -5,6 +5,8 @@ description: GitLab CI/CD best practices — .gitlab-ci.yml structure, rules (no
 
 # GitLab CI/CD
 
+CI folder layout: see `github-actions` skill `references/structure.md` (GitLab section).
+
 ## Structure
 - `stages:` explicit; jobs use `needs:` to build a DAG (jobs with no deps: `needs: []` so they start immediately).
 - `rules:` for conditions — `only/except` are legacy. Top-level `workflow: rules:` to avoid duplicate branch + MR pipelines:

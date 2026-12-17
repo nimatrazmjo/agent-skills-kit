@@ -10,6 +10,7 @@ description: NestJS hard rules for files in NestJS projects.
 Details and examples: load skills `nestjs` + `typescript` + `backend-core`.
 
 MUST
+- Follow the folder layout in skill `nestjs` `references/structure.md`: `modules/<feature>`; hexagonal (`domain/application/infrastructure/interface`) for complex modules; `domain/` has no Nest/ORM imports; tests under `test/`.
 - One feature module per domain; thin controllers -> services -> repositories.
 - class-validator DTOs; global `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })`.
 - Response DTOs, never ORM entities. Domain errors mapped in one exception filter to the contract error shape.

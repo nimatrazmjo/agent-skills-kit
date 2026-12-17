@@ -56,11 +56,13 @@ ignore = ["PLR0913"]
 - Async code: no blocking I/O in `async def`.
 
 ## Tests
+- Tests in `tests/unit|integration|e2e` (mirroring the package), shared fixtures in `tests/conftest.py`.
+- Import boundaries enforced with `import-linter` contracts in `pyproject.toml` (see skill `project-structure`); run `uv run lint-imports` in CI.
 - `pytest` (+ `pytest-asyncio` or anyio for async), fixtures over setup classes, `pytest.mark.parametrize`. Coverage via `pytest-cov`.
 - Tests are type-checked too (relaxed annotation rules only via ruff ignores).
 
 ## Commands before "done"
-`uv run ruff format --check .` · `uv run ruff check .` · `uv run mypy .` · `uv run pytest`
+`uv run ruff format --check .` · `uv run ruff check .` · `uv run mypy .` · `uv run lint-imports` · `uv run pytest`
 
 ## Do not
 Untyped functions · `Any` · bare `# type: ignore` · `typing.List/Optional/Union` old style in new code · pip/poetry commands in a uv project · committing `.venv` · naive datetimes · `print` debugging left in code.

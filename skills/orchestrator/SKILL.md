@@ -36,6 +36,9 @@ Verify:   build + lint + tests each project, then contract check
 Open questions: [...]
 ```
 
+## 3b. Placement
+For every new file/module in the plan, name its folder using `project-structure` and the stack's `references/structure.md` (and whether a backend module is simple or hexagonal).
+
 ## 4. Contract first
 Use `api-contract`. The contract file (OpenAPI / shared types) is the single source of truth. FE and BE both code against it; FE may mock it until BE is done.
 

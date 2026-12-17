@@ -11,6 +11,7 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 - Before infra/pipeline work: use `devops-core` + the tool skill (`docker`, `docker-compose`, `kubernetes`, `helm`, `terraform`, `opentofu`, `ansible`, `github-actions`, `gitlab-ci`, `azure-pipelines`, `argocd`, `aws`, `azure`, `gcp`, `observability`, `devsecops`).
 - Check installed versions (package.json / pyproject.toml / uv.lock) before using version-specific APIs.
 - Package managers: pnpm (Node), uv (Python).
+- New files/folders: follow skill `project-structure` and the stack's `references/structure.md`. Ask before creating a new top-level folder.
 - Small diffs. No unrelated refactors. No new dependency without saying why.
 
 ## Quality gates (run before saying "done")

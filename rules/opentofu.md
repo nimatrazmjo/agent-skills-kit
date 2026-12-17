@@ -10,6 +10,7 @@ description: OpenTofu hard rules.
 Details: load skills `opentofu` + `terraform` + `devops-core`. All Terraform rules apply with `tofu`.
 
 MUST
+- Follow the folder layout in skill `terraform` `references/structure.md`.
 - Check `tofu version`; use OpenTofu-only features (state encryption, `.tofu` files, newer language features) only when the version supports them.
 - State encryption with a KMS key provider and a documented key-rotation/fallback plan.
 - Commit the OpenTofu `.terraform.lock.hcl` (registry.opentofu.org hashes).

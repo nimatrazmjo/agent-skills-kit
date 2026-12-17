@@ -10,6 +10,7 @@ description: GitHub Actions workflow hard rules.
 Details: load skills `github-actions` + `devsecops`.
 
 MUST
+- Follow the CI layout in skill `github-actions` `references/structure.md`; shared steps in reusable workflows/composite actions.
 - `permissions:` read-only at top; grant per job only what is needed.
 - Third-party actions pinned to full commit SHA with `# vX.Y.Z` comment (never invent a SHA).
 - Cloud auth via OIDC; `persist-credentials: false` on checkout; `timeout-minutes` on every job.

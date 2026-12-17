@@ -16,6 +16,7 @@ Review the diff, not the whole codebase. Report findings ranked by severity: **b
 6. **Stack conventions**: apply the matching stack skill's "Do not" list (angular / react / nestjs / fastapi / django / docker / kubernetes / helm / terraform / opentofu / ansible / CI / argocd / cloud).
 7. **Infra**: plan destroys/replacements explained; secrets not in IaC/manifests/pipelines; least privilege; pinned versions; rollback path (see `devops-core`, `devsecops`).
 8. **Tests**: new behaviour covered; tests assert behaviour, not implementation.
-9. **Scope**: unrelated changes, dead code, debug logs.
+9. **Structure**: files in the right folder per `references/structure.md`; no cross-feature/cross-module deep imports; boundary lint (eslint-plugin-boundaries / import-linter) passes.
+10. **Scope**: unrelated changes, dead code, debug logs.
 
 Do not report style that the linter/formatter already enforces.

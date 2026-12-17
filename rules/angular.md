@@ -10,6 +10,7 @@ description: Angular hard rules for files in Angular projects.
 Details and examples: load skills `angular` + `typescript`. Check `@angular/core` version first.
 
 MUST
+- Follow the folder layout in skill `angular` `references/structure.md`: `core/`, `shared/`, `features/<f>/{pages,ui,data}`; features never import each other (eslint-plugin-boundaries); tests under `test/`.
 - Standalone components; signals (`signal`, `computed`, `linkedSignal`); `input()`/`output()`/`model()`; `inject()`.
 - Built-in control flow `@if`/`@for (...; track id)`/`@switch`/`@defer`.
 - OnPush (explicit below v22); host bindings in `host: {}`; `[class.x]`/`[style.x]` bindings.

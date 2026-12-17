@@ -5,25 +5,14 @@ description: FastAPI backend patterns — APIRouter per feature, Pydantic v2 sch
 
 # FastAPI
 
+Folder layout (modular; hexagonal for complex modules; tests in `tests/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
+
 **Builds on `python`** (3.12+, mypy --strict, ruff, uv, pytest). Load it too.
 
 Check pyproject: `fastapi`, `pydantic` major version (v2 assumed; if v1, stop and ask), ORM (`sqlalchemy`, `sqlmodel`, `tortoise`), `alembic`, `pydantic-settings`, test tools (`pytest`, `httpx`, `pytest-asyncio`/`anyio`).
 
 ## Structure
-```
-app/
-  main.py              # create_app(), lifespan, include_router, exception handlers
-  core/config.py       # Settings(BaseSettings)
-  core/db.py           # engine, async_sessionmaker, get_session dependency
-  orders/
-    router.py          # APIRouter(prefix="/orders", tags=["orders"])
-    schemas.py         # Pydantic request/response models
-    models.py          # SQLAlchemy ORM models
-    service.py         # business rules
-    repository.py      # queries
-  tests/
-alembic/
-```
+Full tree and dependency rules: `references/structure.md`.
 
 ## Routers
 ```python

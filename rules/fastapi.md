@@ -10,6 +10,7 @@ description: FastAPI hard rules for files in FastAPI projects.
 Details and examples: load skills `fastapi` + `python` + `backend-core`.
 
 MUST
+- Follow the folder layout in skill `fastapi` `references/structure.md`: `src/app/modules/<feature>`; hexagonal for complex modules; import-linter contracts; tests under `tests/`.
 - `APIRouter` per feature; routers -> services -> repositories.
 - Pydantic v2 models for input/output (`XCreate`, `XUpdate`, `XOut`); `response_model` or typed return on every endpoint.
 - Dependencies via `Annotated[..., Depends(...)]`; typed dependency functions.

@@ -5,6 +5,8 @@ description: Kubernetes manifest best practices — Deployments with requests/li
 
 # Kubernetes
 
+Folder layout (Kustomize base/overlays/cluster): read `references/structure.md`.
+
 Check: target cluster version, packaging (raw YAML / Kustomize / Helm -> use `helm` skill), GitOps (`argocd`), ingress controller or Gateway API, secret approach.
 
 ## Workload checklist (every Deployment/StatefulSet)
@@ -39,13 +41,10 @@ Label namespaces `pod-security.kubernetes.io/enforce: restricted` where possible
 - `HorizontalPodAutoscaler` (autoscaling/v2) on CPU/memory or custom metrics; requests must be set.
 
 ## Kustomize layout
-```
-k8s/base/{deployment,service,kustomization}.yaml
-k8s/overlays/{dev,staging,prod}/kustomization.yaml   # patches, images, replicas
-```
+Full tree and dependency rules: `references/structure.md`.
 
 ## Validate (read-only, no approval needed)
-`kubectl kustomize k8s/overlays/dev | kubeconform -strict -summary` · `kube-linter lint` / `checkov -d k8s` · `kubectl diff -k ...` (against cluster, read-only).
+`kubectl kustomize deploy/k8s/overlays/dev | kubeconform -strict -summary` · `kube-linter lint` / `checkov -d deploy/k8s` · `kubectl diff -k ...` (against cluster, read-only).
 Apply/delete: only with approval (see `devops-core`), and prefer GitOps.
 
 ## Debug order

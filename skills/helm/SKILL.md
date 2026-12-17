@@ -5,19 +5,12 @@ description: Helm chart authoring and usage — chart structure, values design w
 
 # Helm (v3)
 
+Folder layout: read `references/structure.md`.
+
 Workload content rules (probes, resources, securityContext, labels) come from `kubernetes`. This skill covers packaging.
 
 ## Chart structure
-```
-charts/api/
-  Chart.yaml            # apiVersion: v2, name, version (chart SemVer), appVersion
-  values.yaml           # documented defaults, safe for dev
-  values.schema.json    # JSON Schema: types, required, enums
-  templates/_helpers.tpl
-  templates/{deployment,service,ingress,hpa,pdb,serviceaccount,networkpolicy}.yaml
-  templates/NOTES.txt
-  templates/tests/test-connection.yaml
-```
+Full tree and dependency rules: `references/structure.md`.
 - Chart `version` bumps on any chart change; `appVersion` = app release.
 - Dependencies in `Chart.yaml` with pinned versions; commit `Chart.lock`.
 

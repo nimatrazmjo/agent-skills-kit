@@ -10,6 +10,7 @@ description: GitLab CI hard rules.
 Details: load skills `gitlab-ci` + `devsecops`.
 
 MUST
+- Shared jobs in `.gitlab/ci/<area>.yml` via `include:local`; no copy-paste between pipelines.
 - `rules:` (not `only/except`); `workflow: rules:` to avoid duplicate pipelines; `needs:` for DAG (`needs: []` when none).
 - `include`/components pinned to versions; `interruptible`, `timeout`, `resource_group` on deploys.
 - Cloud auth via `id_tokens:` OIDC; secrets as protected + masked variables or external secrets.

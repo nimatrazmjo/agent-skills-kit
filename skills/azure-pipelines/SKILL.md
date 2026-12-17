@@ -5,6 +5,8 @@ description: Azure DevOps YAML pipelines — stages/jobs/steps, templates and ex
 
 # Azure Pipelines (YAML)
 
+CI folder layout: see `github-actions` skill `references/structure.md` (Azure section).
+
 YAML pipelines only; no new Classic build/release pipelines.
 
 ## Structure

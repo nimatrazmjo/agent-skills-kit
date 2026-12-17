@@ -5,14 +5,13 @@ description: Terraform best practices — repo and module layout, remote state w
 
 # Terraform
 
+Folder layout (modules/ + live/<env>/<area> root modules): read `references/structure.md`.
+
 Also install HashiCorp's official skills for deeper guidance: `hashicorp/agent-skills` (Claude Code: `claude plugin marketplace add hashicorp/agent-skills`; others: `npx skills add hashicorp/agent-skills/...`). This skill holds the team baseline.
 For OpenTofu projects use the `opentofu` skill (same rules + differences).
 
 ## Layout
-```
-modules/<name>/{main.tf,variables.tf,outputs.tf,versions.tf,README.md}   # reusable, no provider config
-envs/{dev,staging,prod}/{main.tf,backend.tf,providers.tf,terraform.tfvars}  # root modules, call modules
-```
+Full tree and dependency rules: `references/structure.md`.
 - One root module (state) per environment and per blast-radius area (network, data, app). Small states.
 - Standard file names: `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf`, `providers.tf`, `locals.tf`, `data.tf`.
 - Workspaces only for identical short-lived copies; separate directories for real environments.

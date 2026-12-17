@@ -7,7 +7,7 @@ One source of skills/rules for Claude Code, GitHub Copilot, OpenAI Codex, Google
 | Layer | Skills | Loaded |
 |---|---|---|
 | Global rules | `AGENTS.md` (incl. infra safety rule) | always (keep short) |
-| Process | `orchestrator`, `api-contract`, `code-review` | on demand |
+| Process | `orchestrator`, `api-contract`, `code-review`, `project-structure` | on demand |
 | Layer core | `frontend-core`, `backend-core`, `devops-core`, `devsecops` | with any stack of that layer |
 | Language | `typescript` (strict+, Zod, typescript-eslint, Prettier, pnpm, Vitest), `python` (3.12+, mypy --strict, ruff, uv, pytest) | with every framework of that language |
 | Frontend | `angular`, `react` | on demand, by description |
@@ -28,6 +28,11 @@ Why a language layer: Angular, React and NestJS share the same TypeScript rules,
 - **Skill**: full know-how and examples, loaded when the agent decides the task needs it.
 - One source of truth: details live in the skill; the rule only enforces the hard limits.
 - Framework rules are scoped to the folder where the framework was detected (e.g. `web/**/*.ts` = Angular, `api/**/*.ts` = NestJS), so monorepos don't mix patterns.
+
+### Folder structure
+- Repo level: skill `project-structure` (pnpm-workspace monorepo `apps/ packages/ contracts/ infra/ deploy/`, or separate repos; naming; tests in separate `test/`/`tests/` folders; lint-enforced import boundaries).
+- Per stack: `skills/<stack>/references/structure.md` (Angular, React/Next.js, NestJS, FastAPI, Django, Terraform/OpenTofu, Kubernetes, Helm, Ansible, Argo CD, CI). Loaded only when needed; the path rules make it a MUST.
+- Frontend: feature-based (`core/ shared/ features/`). Backend: feature modules, hexagonal (`domain/application/infrastructure/interface`) only for complex modules.
 
 Orchestrator order: contract -> backend -> frontend -> devops -> review.
 Safety: agents never apply/upgrade/delete/sync/push against real environments without explicit user approval. Read-only commands such as plan, lint and diff are allowed.

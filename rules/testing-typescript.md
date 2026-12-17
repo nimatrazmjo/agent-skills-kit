@@ -10,6 +10,7 @@ description: Testing hard rules for TypeScript test files.
 Details: skills `typescript` + the framework skill (`angular`, `react`, `nestjs`) + `frontend-core`/`backend-core`.
 
 MUST
+- Tests live in `test/unit` (mirrors `src/`), `test/integration`, `test/e2e`; helpers in `test/support`. Never co-locate specs in `src/`.
 - Vitest (Angular: the runner configured in `angular.json`). Tests are TypeScript under the same strict rules.
 - Test behaviour through public APIs: UI by role/label/text (Testing Library), HTTP by real requests (supertest / test client).
 - Arrange-Act-Assert; one behaviour per test; descriptive names (`it('returns 404 when order is missing')`).

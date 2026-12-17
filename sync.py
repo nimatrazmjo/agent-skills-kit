@@ -31,7 +31,7 @@ from pathlib import Path, PurePosixPath
 SRC = Path(__file__).resolve().parent
 KIT = "agent-skills-kit"
 
-CORE_SKILLS = ["orchestrator", "api-contract", "code-review"]
+CORE_SKILLS = ["orchestrator", "api-contract", "code-review", "project-structure"]
 LANG_STACKS = ["typescript", "python"]
 FE_STACKS = ["angular", "react"]
 BE_STACKS = ["nestjs", "fastapi", "django"]

@@ -5,10 +5,12 @@ description: Framework-neutral frontend rules (accessibility, state placement, A
 
 # Frontend Core
 
+Folder layout: framework skill `references/structure.md`; repo layout: skill `project-structure`.
+
 Framework-specific patterns are in `angular` / `react`; language rules in `typescript` (always load it for FE work). This file only holds rules that are true for both.
 
 ## Structure
-- Feature-first folders: `features/<feature>/{components,data,pages}`; shared UI in `shared/ui`.
+- Feature-first folders (see framework `references/structure.md`); features never import each other (lint-enforced).
 - Components: presentational (inputs in, events out, no data fetching) vs container/page (fetches, owns state).
 
 ## Data and API
