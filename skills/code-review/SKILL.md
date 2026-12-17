@@ -1,0 +1,20 @@
+---
+name: code-review
+description: Review a diff or a set of changes for correctness, security, contract match, and stack conventions. Use after implementing a feature, before commit/PR, or when asked to review code.
+---
+
+# Code Review
+
+Review the diff, not the whole codebase. Report findings ranked by severity: **blocker**, **should-fix**, **nit**. Each finding: file:line, problem, concrete failure scenario, fix.
+
+## Checklist
+1. **Correctness**: edge cases (empty, null, large, concurrent), error paths, off-by-one, async errors not awaited/caught.
+2. **Contract**: FE calls match spec (path, verb, fields, status codes); BE responses match spec; breaking change flagged.
+3. **Security**: input validated at boundary; authz checked on every endpoint (not only authn); no secrets; no SQL/template injection; no `innerHTML`/`dangerouslySetInnerHTML`/`bypassSecurityTrust*` with user data; CORS not `*` with credentials.
+4. **Data**: N+1 queries; missing transaction for multi-write; missing migration; missing index for new filter.
+5. **Stack conventions**: apply the matching stack skill's "Do not" list (angular / react / nestjs / fastapi / django / docker / kubernetes / helm / terraform / opentofu / ansible / CI / argocd / cloud).
+6. **Infra**: plan destroys/replacements explained; secrets not in IaC/manifests/pipelines; least privilege; pinned versions; rollback path (see `devops-core`, `devsecops`).
+7. **Tests**: new behaviour covered; tests assert behaviour, not implementation.
+8. **Scope**: unrelated changes, dead code, debug logs.
+
+Do not report style that the linter/formatter already enforces.

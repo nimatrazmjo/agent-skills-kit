@@ -1,0 +1,60 @@
+---
+name: nestjs
+description: NestJS backend patterns — feature modules, thin controllers, services, DTO validation with class-validator, guards, exception filters, config, Swagger/OpenAPI, unit and e2e tests. Use when writing, changing, or reviewing NestJS code (@nestjs/core in package.json, *.module.ts, *.controller.ts).
+---
+
+# NestJS
+
+Check package.json: `@nestjs/core` version, ORM (`@prisma/client`, `typeorm`, `@mikro-orm/*`, `mongoose`), `@nestjs/swagger`, `@nestjs/config`. Follow what exists.
+
+## Structure
+```
+src/
+  orders/
+    orders.module.ts
+    orders.controller.ts      # HTTP only
+    orders.service.ts         # business rules
+    orders.repository.ts      # data access (if ORM needs wrapping)
+    dto/create-order.dto.ts
+    entities/ or domain types
+    orders.controller.spec.ts / orders.service.spec.ts
+  common/  (filters, guards, interceptors, pipes)
+  config/
+  main.ts
+test/  (e2e)
+```
+One feature = one module. Export only what other modules need.
+
+## Bootstrap (main.ts)
+```ts
+app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+app.useGlobalFilters(new ProblemDetailsFilter());   // maps domain errors -> api-contract error shape
+app.enableShutdownHooks();
+```
+
+## Controllers
+- Thin: decorators, DTO in, call service, return DTO. No ORM calls, no business rules.
+- Correct codes: `@HttpCode(204)` for no body; `@Post` returns 201 by default.
+- Parse params with pipes: `@Param('id', ParseUUIDPipe) id: string`.
+- Swagger: `@ApiTags`, `@ApiOkResponse({ type })` etc., or the swagger CLI plugin, so the spec stays generated.
+
+## DTOs
+- Classes with `class-validator` + `class-transformer` decorators. Separate Create/Update DTOs (`PartialType(CreateDto)` from `@nestjs/swagger` or `@nestjs/mapped-types`).
+- Response DTOs: never return ORM entities directly (leaks fields, lazy relations).
+
+## Services
+- Injected via constructor (Nest idiom). Throw domain errors or Nest `NotFoundException`/`ConflictException`; pick one convention per project.
+- Transactions: ORM transaction API (`prisma.$transaction`, `DataSource.transaction`) inside the service.
+
+## Cross-cutting
+- Auth: guard (`@UseGuards(JwtAuthGuard)` or global guard + `@Public()` decorator). Roles/ownership: guard or policy in service.
+- Config: `ConfigModule.forRoot({ isGlobal: true, validate })` with schema validation; inject `ConfigService`, never `process.env` in features.
+- Logging: built-in `Logger` or pino (`nestjs-pino`) if present.
+- Avoid circular module deps; if `forwardRef` seems needed, extract a shared module instead.
+
+## Testing
+- Unit: `Test.createTestingModule({ providers: [OrdersService, { provide: OrdersRepository, useValue: fakeRepo }] })`.
+- E2E: `test/*.e2e-spec.ts`, boot `AppModule` with real test DB, `supertest` against `app.getHttpServer()`. Apply the same global pipes/filters as main.ts.
+
+## Do not
+Business logic in controllers · return entities · `process.env` in services · disable ValidationPipe whitelist · `any` DTOs · catch-and-swallow errors · `forwardRef` as a fix for bad module design.

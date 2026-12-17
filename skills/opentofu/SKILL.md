@@ -1,0 +1,28 @@
+---
+name: opentofu
+description: OpenTofu (tofu CLI) — same IaC baseline as Terraform plus OpenTofu-specific features (state and plan encryption, .tofu files, registry differences, version-gated language features) and migration from Terraform. Use when the project uses OpenTofu (tofu commands, *.tofu files, registry.opentofu.org in lock file) or is migrating Terraform to OpenTofu.
+---
+
+# OpenTofu
+
+**Apply every rule in the `terraform` skill** (layout, pinning, state, style, validation, plan review, approval). Replace `terraform` with `tofu` in commands. This file lists only differences.
+
+First: `tofu version` and the team's `required_version`. Use a feature only if the version supports it — check https://opentofu.org/docs for the version in use.
+
+## Differences to use
+- **State + plan encryption** (1.7+): `terraform { encryption { ... } }` with a key provider (e.g. AWS KMS, GCP KMS, PBKDF2 passphrase) encrypts state and plan files client-side, in addition to backend encryption. Plan a key-rotation and fallback config before enabling; losing the key = losing state.
+- **`.tofu` files**: OpenTofu reads `*.tofu` in addition to `*.tf`; when both `x.tf` and `x.tofu` exist it uses the `.tofu` one. Use `.tofu` only for OpenTofu-only syntax in modules that must stay Terraform-compatible.
+- **Registry**: providers/modules resolve from `registry.opentofu.org`; lock file hashes differ from Terraform's — run `tofu init` and commit the new `.terraform.lock.hcl`.
+- **Other language features** (e.g. early variable evaluation in backend/module sources, provider `for_each`, `-exclude`) exist in newer releases — verify in the docs for your version before using.
+
+## Not available
+HCP Terraform-only features (Stacks, Sentinel, HCP run tasks). Use the team's CI or a TACOS (Spacelift, env0, Scalr, Atlantis) instead.
+
+## Migration from Terraform
+1. Check Terraform version compatibility in the OpenTofu migration guide.
+2. Back up state. `tofu init` (re-download providers), `tofu plan` must show **no changes**.
+3. Only after a no-op plan: switch CI to `tofu`; then consider encryption.
+4. Don't use OpenTofu-only features until no tool still runs `terraform` on the same state.
+
+## Validate
+`tofu fmt -check -recursive` · `tofu validate` · `tflint` · `checkov`/`trivy config` · `tofu test` · `tofu plan -out=tfplan`.
