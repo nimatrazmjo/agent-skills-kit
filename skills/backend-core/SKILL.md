@@ -5,7 +5,7 @@ description: Framework-neutral backend rules (layering, validation, errors, auth
 
 # Backend Core
 
-Framework-specific patterns are in `nestjs` / `fastapi` / `django`. This file only holds rules true for all.
+Framework-specific patterns are in `nestjs` / `fastapi` / `django`; language rules in `typescript` (NestJS) or `python` (FastAPI, Django) — always load the language skill too. This file only holds rules true for all.
 
 ## Layering
 `transport (controller/router/view) -> service (business rules) -> repository/ORM (data)`

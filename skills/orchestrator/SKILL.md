@@ -19,6 +19,7 @@ Stop until answered if the answer changes the design.
 - Backend: `@nestjs/core` => `nestjs`; Python with `fastapi` => `fastapi`; `django` => `django`.
 - DevOps: Dockerfile => `docker`; compose file => `docker-compose`; k8s YAML/kustomization => `kubernetes`; Chart.yaml => `helm`; `*.tf` => `terraform`; `*.tofu` => `opentofu`; ansible.cfg/roles => `ansible`; `.github/workflows` => `github-actions`; `.gitlab-ci.yml` => `gitlab-ci`; `azure-pipelines.yml` => `azure-pipelines`; `argoproj.io` manifests => `argocd`; cloud provider in IaC => `aws`/`azure`/`gcp`; OpenTelemetry/Prometheus => `observability`.
 - Layout: one repo with FE + BE dirs => **monorepo**; otherwise **separate repos** (ask for the other repo path or ask the user to run the other half there).
+- Language: Angular/React/NestJS => `typescript`; FastAPI/Django => `python`. Always paired with the framework skill.
 - Read versions. Pass them to every delegate.
 
 ## 3. Plan (write it, show it)
@@ -27,8 +28,8 @@ Order is fixed: **contract -> backend -> frontend -> devops -> review**. Skip ph
 ```
 Task: <feature>
 Contract: <endpoints / events / types>   (skill: api-contract)
-BE tasks: [...]                          (skill: <be-stack>, backend-core)
-FE tasks: [...]                          (skill: <fe-stack>, frontend-core)
+BE tasks: [...]                          (skill: <be-stack>, <language>, backend-core)
+FE tasks: [...]                          (skill: <fe-stack>, typescript, frontend-core)
 Ops tasks: [...]                         (skill: devops-core, devsecops, <tools>)
 Approvals needed: [commands that change real environments]
 Verify:   build + lint + tests each project, then contract check
@@ -55,7 +56,7 @@ Rules for delegates:
 ## 6. Integrate and verify
 - DevOps: read-only validation only (fmt/lint/validate/plan/template/diff/--check); summarize plan adds/changes/destroys.
 - Run each project's build / lint / test commands (read them from package.json scripts, Makefile, pyproject).
-- Check FE calls match the contract (paths, verbs, field names, status codes).
+- Check FE calls match the contract (paths, verbs, field names, status codes). Shared types: FE types generated from (or validated by Zod against) the OpenAPI spec, BE types are the source.
 - Run `reviewer` (skill `code-review`) on the full diff.
 
 ## 7. Report

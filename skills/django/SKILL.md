@@ -5,6 +5,8 @@ description: Django and Django REST Framework patterns — apps per domain, mode
 
 # Django + DRF
 
+**Builds on `python`** (3.12+, mypy --strict, ruff, uv, pytest). Load it too.
+
 Check: `django` version, `djangorestframework`, `drf-spectacular`, `django-filter`, `pytest-django`, settings layout. Follow what exists.
 
 ## Structure
@@ -23,6 +25,13 @@ apps/orders/
   tests/
 ```
 One app per bounded domain. Custom `User` model from day one (`AUTH_USER_MODEL`).
+
+## Typing specifics
+- Dev deps `django-stubs[compatible-mypy]` + `djangorestframework-stubs`; mypy plugins `mypy_django_plugin.main`, `mypy_drf_plugin.main`; `[tool.django-stubs] django_settings_module = "project.settings"`.
+- Typed services/selectors: `def list_orders(*, user: User) -> QuerySet[Order]:`; keyword-only args.
+- Request user typing: use a typed `AuthenticatedRequest`/helper instead of casting `request.user` everywhere.
+- Serializers: typed `validate_*` methods; return types on custom fields/methods.
+- `ModelAdmin[Order]`, `models.Manager["Order"]` generics where the stubs support them.
 
 ## Models
 - Explicit `on_delete`, `related_name`, `Meta.indexes`/`constraints` (`UniqueConstraint`, `CheckConstraint`).
@@ -56,4 +65,4 @@ Keyword-only args; called from views, tasks, management commands alike.
 - Test permissions (other user's object => 403/404) and query counts on list endpoints.
 
 ## Do not
-Business logic in views/serializers' `save` sprawl · queries in loops (N+1) · raw SQL with string formatting · editing applied migrations · `settings` secrets hard-coded · missing permission classes · `null=True` on string fields (use `blank=True, default=""`).
+Business logic in views/serializers' `save` sprawl · queries in loops (N+1) · raw SQL with string formatting · editing applied migrations · `settings` secrets hard-coded · missing permission classes · untyped services/selectors · `# type: ignore` to bypass stubs · `null=True` on string fields (use `blank=True, default=""`).

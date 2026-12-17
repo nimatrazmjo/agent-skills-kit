@@ -9,6 +9,7 @@ One source of skills/rules for Claude Code, GitHub Copilot, OpenAI Codex, Google
 | Global rules | `AGENTS.md` (incl. infra safety rule) | always (keep short) |
 | Process | `orchestrator`, `api-contract`, `code-review` | on demand |
 | Layer core | `frontend-core`, `backend-core`, `devops-core`, `devsecops` | with any stack of that layer |
+| Language | `typescript` (strict+, Zod, typescript-eslint, Prettier, pnpm, Vitest), `python` (3.12+, mypy --strict, ruff, uv, pytest) | with every framework of that language |
 | Frontend | `angular`, `react` | on demand, by description |
 | Backend | `nestjs`, `fastapi`, `django` | on demand |
 | Containers | `docker`, `docker-compose`, `kubernetes`, `helm` | on demand |
@@ -19,6 +20,7 @@ One source of skills/rules for Claude Code, GitHub Copilot, OpenAI Codex, Google
 
 Why not one full-stack skill: skills load on demand by description, so a full-stack skill puts unrelated and conflicting patterns into context.
 Why not just FE/BE/Ops: the patterns differ by framework and tool, not by layer. Shared rules go in `*-core`.
+Why a language layer: Angular, React and NestJS share the same TypeScript rules, and FastAPI and Django share the same Python typing rules. Each framework skill says "builds on `typescript`/`python`" and adds only its own type specifics, such as Angular `strictTemplates`, Nest decorator metadata and `django-stubs`.
 
 Orchestrator order: contract -> backend -> frontend -> devops -> review.
 Safety: agents never apply/upgrade/delete/sync/push against real environments without explicit user approval. Read-only commands such as plan, lint and diff are allowed.
@@ -31,7 +33,7 @@ Safety: agents never apply/upgrade/delete/sync/push against real environments wi
 ~/agent-skills-kit/sync.sh /path/to/project --all --link    # symlink, local only
 ```
 
-Auto-detection uses `package.json`, `pyproject.toml`/`requirements*.txt`, `Dockerfile`, compose files, `Chart.yaml`, `kustomization.yaml`/k8s YAML, `*.tf`/`*.tofu`, `ansible.cfg`/roles, `.github/workflows`, `.gitlab-ci.yml`, `azure-pipelines.yml`, `argoproj.io` manifests, cloud providers in IaC/`*.bicep`/`cdk.json`, and OpenTelemetry/Prometheus config.
+Language skills are added automatically with their frameworks, or detected from `tsconfig*.json` / `pyproject.toml` / `uv.lock`. Auto-detection also uses `package.json`, `pyproject.toml`/`requirements*.txt`, `Dockerfile`, compose files, `Chart.yaml`, `kustomization.yaml`/k8s YAML, `*.tf`/`*.tofu`, `ansible.cfg`/roles, `.github/workflows`, `.gitlab-ci.yml`, `azure-pipelines.yml`, `argoproj.io` manifests, cloud providers in IaC/`*.bicep`/`cdk.json`, and OpenTelemetry/Prometheus config.
 
 | Output | Used by |
 |---|---|
@@ -57,6 +59,10 @@ Our `terraform` skill holds the team baseline. Also install HashiCorp's official
 ## Sources (checked 2026-12)
 - Skill paths: [Copilot](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills), [VS Code](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference), [Codex](https://developers.openai.com/codex/skills), [Antigravity skills](https://antigravity.google/docs/skills), [Antigravity rules](https://antigravity.google/docs/rules)
 - Angular: angular/angular `packages/core/resources/best-practices.md`
+- typescript-eslint typed linting: [docs](https://typescript-eslint.io/getting-started/typed-linting)
+- NestJS + Vitest/SWC: [recipe](https://docs.nestjs.com/recipes/swc)
+- pnpm in Docker: [pnpm.io/docker](https://pnpm.io/docker)
+- uv in Docker: [astral-sh/uv-docker-example](https://github.com/astral-sh/uv-docker-example)
 - Terraform: [hashicorp/agent-skills](https://github.com/hashicorp/agent-skills)
 - OpenTofu: [state encryption docs](https://opentofu.org/docs/language/state/encryption/)
 - GitHub Actions: [secure use reference](https://docs.github.com/en/actions/reference/security/secure-use), [pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target)

@@ -5,7 +5,7 @@ description: Framework-neutral frontend rules (accessibility, state placement, A
 
 # Frontend Core
 
-Framework-specific patterns are in `angular` / `react`. This file only holds rules that are true for both.
+Framework-specific patterns are in `angular` / `react`; language rules in `typescript` (always load it for FE work). This file only holds rules that are true for both.
 
 ## Structure
 - Feature-first folders: `features/<feature>/{components,data,pages}`; shared UI in `shared/ui`.

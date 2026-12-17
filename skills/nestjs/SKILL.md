@@ -5,7 +5,16 @@ description: NestJS backend patterns — feature modules, thin controllers, serv
 
 # NestJS
 
+**Builds on `typescript`** (strict+, no `any`/casts, typescript-eslint, Prettier, pnpm, Vitest). Load it too.
+
 Check package.json: `@nestjs/core` version, ORM (`@prisma/client`, `typeorm`, `@mikro-orm/*`, `mongoose`), `@nestjs/swagger`, `@nestjs/config`. Follow what exists.
+
+## TypeScript specifics for Nest
+- tsconfig keeps strict+ and adds what Nest needs: `experimentalDecorators: true`, `emitDecoratorMetadata: true`. (`verbatimModuleSyntax` can conflict with decorator metadata/CommonJS setups — if the project is CommonJS, keep `isolatedModules` and drop `verbatimModuleSyntax` with a comment.)
+- DTO properties use definite assignment (`name!: string`) — the only allowed `!`; class-validator enforces it at runtime.
+- Request validation: **class-validator DTOs** (Nest default). Zod is used for env/config validation and for parsing external API payloads.
+- Typed config: `ConfigModule.forRoot({ validate: (cfg) => Env.parse(cfg) })` with a Zod `Env` schema; inject `ConfigService<Env, true>` and read with `get('PORT', { infer: true })`.
+- Typed injection tokens: `InjectionToken`/`Symbol` + interface, not string tokens.
 
 ## Structure
 ```
@@ -53,8 +62,9 @@ app.enableShutdownHooks();
 - Avoid circular module deps; if `forwardRef` seems needed, extract a shared module instead.
 
 ## Testing
+- **Vitest** with `unplugin-swc` (esbuild alone does not emit decorator metadata, which Nest DI needs): `.swcrc` with `legacyDecorator` + `decoratorMetadata`, `swc.vite({ module: { type: 'es6' } })` in `vitest.config.ts`, separate `vitest.config.e2e.ts`. New ESM Nest projects may already ship this setup — check first.
 - Unit: `Test.createTestingModule({ providers: [OrdersService, { provide: OrdersRepository, useValue: fakeRepo }] })`.
 - E2E: `test/*.e2e-spec.ts`, boot `AppModule` with real test DB, `supertest` against `app.getHttpServer()`. Apply the same global pipes/filters as main.ts.
 
 ## Do not
-Business logic in controllers · return entities · `process.env` in services · disable ValidationPipe whitelist · `any` DTOs · catch-and-swallow errors · `forwardRef` as a fix for bad module design.
+Business logic in controllers · return entities · `process.env` in services · disable ValidationPipe whitelist · `any` DTOs or `any` in services · `@Inject('string')` tokens · catch-and-swallow errors · `forwardRef` as a fix for bad module design.

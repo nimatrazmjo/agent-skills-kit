@@ -18,7 +18,7 @@ description: GitHub Actions workflow best practices and security hardening — l
 - Triggers explicit: `on: pull_request`, `push: branches: [main]`, `workflow_dispatch`; `paths:` filters in monorepos.
 - `concurrency: { group: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: true }` for PR workflows (not for deploys to prod).
 - `timeout-minutes` on every job.
-- Cache via setup actions (`actions/setup-node` `cache: npm`, `setup-python` `cache: pip`) or `actions/cache`.
+- Cache via setup actions: `pnpm/action-setup` + `actions/setup-node` with `cache: pnpm`; `astral-sh/setup-uv` with `enable-cache: true`; or `actions/cache`.
 - Reusable workflows (`workflow_call`) / composite actions for shared steps across repos.
 - Deploy jobs use `environment: production` with required reviewers and branch protection rules.
 - Build once, deploy the same artifact/image digest to each environment.
@@ -38,10 +38,21 @@ jobs:
     steps:
       - uses: actions/checkout@<sha> # v4
         with: { persist-credentials: false }
-      - uses: actions/setup-node@<sha> # v4
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: npm run lint && npm test -- --ci
+      - uses: pnpm/action-setup@<sha> # reads packageManager from package.json
+      - uses: actions/setup-node@<sha>
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck && pnpm lint && pnpm test
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@<sha>
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@<sha>
+        with: { enable-cache: true }
+      - run: uv sync --locked
+      - run: uv run ruff format --check . && uv run ruff check . && uv run mypy . && uv run pytest
 ```
 (Resolve `<sha>` to the real commit of the release tag; never invent a SHA.)
 

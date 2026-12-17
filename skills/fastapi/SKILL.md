@@ -5,7 +5,9 @@ description: FastAPI backend patterns — APIRouter per feature, Pydantic v2 sch
 
 # FastAPI
 
-Check pyproject/requirements: `fastapi`, `pydantic` major version (v2 assumed; if v1, stop and ask), ORM (`sqlalchemy`, `sqlmodel`, `tortoise`), `alembic`, `pydantic-settings`, test tools (`pytest`, `httpx`, `pytest-asyncio`/`anyio`).
+**Builds on `python`** (3.12+, mypy --strict, ruff, uv, pytest). Load it too.
+
+Check pyproject: `fastapi`, `pydantic` major version (v2 assumed; if v1, stop and ask), ORM (`sqlalchemy`, `sqlmodel`, `tortoise`), `alembic`, `pydantic-settings`, test tools (`pytest`, `httpx`, `pytest-asyncio`/`anyio`).
 
 ## Structure
 ```
@@ -36,6 +38,12 @@ async def create_order(body: OrderCreate, session: SessionDep, user: UserDep) ->
 - Dependencies via `Annotated[..., Depends(...)]` aliases.
 - `async def` endpoints only call async I/O. Blocking libs -> plain `def` endpoint (runs in threadpool) or `run_in_threadpool`.
 
+## Typing specifics
+- mypy plugin `pydantic.mypy` (with `init_typed = true`, `init_forbid_extra = true`, `warn_required_dynamic_aliases = true` under `[tool.pydantic-mypy]`).
+- Every endpoint has a typed return annotation that matches `response_model`; every dependency function is typed; `Annotated[...]` aliases are module-level `type`-safe names.
+- Services/repositories take and return typed models or ORM classes, never `dict[str, Any]`.
+- SQLAlchemy 2.0 typed ORM (`Mapped[int]`, `Mapped[str | None]`) — mypy understands it natively.
+
 ## Schemas (Pydantic v2)
 - Separate `XCreate`, `XUpdate` (all optional), `XOut`. `model_config = ConfigDict(from_attributes=True, extra="forbid")` on inputs where unknown fields must be rejected.
 - `@field_validator` / `@model_validator`; `model_dump()`, `model_validate()` (not v1 `dict()`/`parse_obj`).
@@ -57,4 +65,4 @@ async def create_order(body: OrderCreate, session: SessionDep, user: UserDep) ->
 - Test DB via transaction rollback per test or a container.
 
 ## Do not
-Blocking calls inside `async def` · business logic in routers · returning ORM objects without response_model · Pydantic v1 APIs on v2 · `@app.on_event` · global session objects · `os.environ` scattered (use Settings).
+Untyped endpoints/deps · `dict` payloads instead of models · blocking calls inside `async def` · business logic in routers · returning ORM objects without response_model · Pydantic v1 APIs on v2 · `@app.on_event` · global session objects · `os.environ` scattered (use Settings).

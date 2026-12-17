@@ -1,0 +1,85 @@
+---
+name: typescript
+description: TypeScript language rules for every TS project (Angular, React, NestJS, libraries, scripts) — strict+ tsconfig, no any and no unsafe casts, type design (unions, narrowing, branded types, satisfies), Zod at runtime boundaries, typescript-eslint strictTypeChecked + Prettier, pnpm, Vitest. Use whenever writing, changing, or reviewing .ts/.tsx code or tsconfig/eslint config. Framework skills (angular, react, nestjs) build on this.
+---
+
+# TypeScript (strict+)
+
+TypeScript only. No new `.js`/`.jsx` source files (config files that tools require in JS are fine).
+
+## tsconfig (minimum)
+```jsonc
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "useUnknownInCatchVariables": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true
+  }
+}
+```
+- Never loosen these to make code compile. If a framework needs an exception (e.g. NestJS `emitDecoratorMetadata`, Angular CLI defaults), add it, don't remove strict flags.
+- Existing loose project: tighten one flag at a time in a separate change; ask the user before a large migration.
+
+## Type rules
+- **No `any`** (explicit or implicit). Unknown data is `unknown`, then narrowed or parsed.
+- **No `as` casts** except: `as const`, and right after runtime validation at a boundary. No non-null `!` except framework-required definite assignment (Nest DTO fields, Angular `viewChild.required` alternatives) — prefer real checks.
+- No `@ts-ignore`; `@ts-expect-error` only with a reason comment and only in tests.
+- Prefer `type` aliases for unions/compositions, `interface` for extendable object contracts; be consistent per project.
+- Model states with **discriminated unions**, not optional-flag soup:
+  `type Load<T> = { status: 'idle' } | { status: 'loading' } | { status: 'ok'; data: T } | { status: 'error'; error: Error }`
+- Exhaustive `switch` with `const _exhaustive: never = x;` in `default`.
+- `satisfies` to check object literals without widening; `as const` for literal tuples/config.
+- Branded types for IDs/units when mixing is a risk: `type OrderId = string & { readonly __brand: 'OrderId' }`.
+- `readonly` arrays/props for data you don't mutate. Immutable updates.
+- Explicit return types on exported functions and public methods.
+- `import type` for type-only imports (required by `verbatimModuleSyntax`).
+- Errors: `catch (e: unknown)` and narrow (`e instanceof Error`). Never throw strings.
+- Enums: prefer string-literal unions or `as const` objects over `enum`.
+- Async: no floating promises; `await` or explicitly `void` with a reason.
+
+## Runtime boundaries -> Zod
+Types disappear at runtime. Validate with **Zod** at every untrusted boundary, then use the inferred type:
+- API responses in the FE (when not fully trusted), `JSON.parse`, `localStorage`, URL/query params, env vars, messages/events, file input.
+```ts
+const Env = z.object({ API_URL: z.string().url(), PORT: z.coerce.number().int().default(3000) });
+export const env = Env.parse(process.env);
+export type Env = z.infer<typeof Env>;
+```
+- Prefer one schema as source of truth (`z.infer`), not a hand-written type + a separate schema.
+- NestJS request DTOs use class-validator (see `nestjs`); Zod there is for env/config and external payloads.
+
+## Lint and format
+- ESLint flat config + **typescript-eslint `strictTypeChecked`** (+ `stylisticTypeChecked`) with typed linting:
+```js
+// eslint.config.mjs
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+export default tseslint.config(
+  js.configs.recommended,
+  ...tseslint.configs.strictTypeChecked,
+  ...tseslint.configs.stylisticTypeChecked,
+  { languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } } },
+  { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },
+);
+```
+- Add framework plugins: angular-eslint (Angular), `eslint-plugin-react-hooks` + `eslint-plugin-jsx-a11y` (React).
+- **Prettier** for formatting; `eslint-config-prettier` last so ESLint doesn't fight Prettier.
+- No rule disables without a reason comment (`// eslint-disable-next-line rule -- reason`).
+
+## Tooling
+- **pnpm**: `pnpm install --frozen-lockfile` in CI; commit `pnpm-lock.yaml`; pin with `"packageManager": "pnpm@x.y.z"` in package.json; workspaces via `pnpm-workspace.yaml` in monorepos.
+- Node version pinned (`.nvmrc` / `engines` / `.node-version`).
+- **Vitest** for tests (Angular follows its configured builder). Type-level tests with `expectTypeOf` where types are the API.
+- Scripts expected in package.json: `typecheck` (`tsc --noEmit`), `lint`, `format`, `test`, `build`. Run all before "done".
+
+## Do not
+`any` · `as` to silence errors · `!` to silence null checks · `@ts-ignore` · loosening tsconfig · `enum` for new code · `Function`/`Object`/`{}` types · unvalidated `JSON.parse` result used as a typed value · floating promises · npm/yarn commands in a pnpm project.

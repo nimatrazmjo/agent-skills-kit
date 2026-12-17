@@ -19,9 +19,10 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CORE_SKILLS=(orchestrator api-contract code-review)
 FE_STACKS=(angular react)
 BE_STACKS=(nestjs fastapi django)
+LANG_STACKS=(typescript python)
 OPS_STACKS=(docker docker-compose kubernetes helm terraform opentofu ansible
             github-actions gitlab-ci azure-pipelines argocd aws azure gcp observability)
-ALL_STACKS=("${FE_STACKS[@]}" "${BE_STACKS[@]}" "${OPS_STACKS[@]}")
+ALL_STACKS=("${LANG_STACKS[@]}" "${FE_STACKS[@]}" "${BE_STACKS[@]}" "${OPS_STACKS[@]}")
 
 usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 
@@ -69,6 +70,8 @@ detect() {
   has_text "$PKG" '"@nestjs/core"'                 && f+=(nestjs)
   has_text "$PY"  '(^|[^a-z])fastapi'              && f+=(fastapi)
   has_text "$PY"  '(^|[^a-z])[Dd]jango'            && f+=(django)
+  has_name '/tsconfig[^/]*\.json$'                 && f+=(typescript)
+  has_name '/(pyproject\.toml|uv\.lock|setup\.py)$' && f+=(python)
   has_name '/(Dockerfile|Containerfile)[^/]*$'     && f+=(docker)
   has_name '/(docker-)?compose(\.[A-Za-z0-9_-]+)?\.ya?ml$' && f+=(docker-compose)
   has_name '/Chart\.yaml$'                         && f+=(helm)
@@ -107,7 +110,9 @@ has_fe=0; has_be=0; has_ops=0
 for s in ${STACK_ARR[@]+"${STACK_ARR[@]}"}; do
   [[ -z "$s" ]] && continue
   in_list "$s" "${ALL_STACKS[@]}" || { echo "error: unknown stack '$s' (valid: ${ALL_STACKS[*]})" >&2; exit 1; }
-  SKILLS+=("$s")
+  in_list "$s" ${SKILLS[@]+"${SKILLS[@]}"} || SKILLS+=("$s")
+  in_list "$s" angular react nestjs && ! in_list typescript "${SKILLS[@]}" && SKILLS+=(typescript)
+  in_list "$s" fastapi django      && ! in_list python "${SKILLS[@]}"     && SKILLS+=(python)
   in_list "$s" "${FE_STACKS[@]}"  && has_fe=1
   in_list "$s" "${BE_STACKS[@]}"  && has_be=1
   in_list "$s" "${OPS_STACKS[@]}" && has_ops=1

@@ -12,9 +12,10 @@ Review the diff, not the whole codebase. Report findings ranked by severity: **b
 2. **Contract**: FE calls match spec (path, verb, fields, status codes); BE responses match spec; breaking change flagged.
 3. **Security**: input validated at boundary; authz checked on every endpoint (not only authn); no secrets; no SQL/template injection; no `innerHTML`/`dangerouslySetInnerHTML`/`bypassSecurityTrust*` with user data; CORS not `*` with credentials.
 4. **Data**: N+1 queries; missing transaction for multi-write; missing migration; missing index for new filter.
-5. **Stack conventions**: apply the matching stack skill's "Do not" list (angular / react / nestjs / fastapi / django / docker / kubernetes / helm / terraform / opentofu / ansible / CI / argocd / cloud).
-6. **Infra**: plan destroys/replacements explained; secrets not in IaC/manifests/pipelines; least privilege; pinned versions; rollback path (see `devops-core`, `devsecops`).
-7. **Tests**: new behaviour covered; tests assert behaviour, not implementation.
-8. **Scope**: unrelated changes, dead code, debug logs.
+5. **Types**: no `any`/unsafe `as`/`!` (TS), no untyped defs/`Any`/bare `type: ignore` (Python); boundaries validated (Zod / Pydantic / serializers / class-validator); no loosened tsconfig, mypy, ESLint or ruff config.
+6. **Stack conventions**: apply the matching stack skill's "Do not" list (angular / react / nestjs / fastapi / django / docker / kubernetes / helm / terraform / opentofu / ansible / CI / argocd / cloud).
+7. **Infra**: plan destroys/replacements explained; secrets not in IaC/manifests/pipelines; least privilege; pinned versions; rollback path (see `devops-core`, `devsecops`).
+8. **Tests**: new behaviour covered; tests assert behaviour, not implementation.
+9. **Scope**: unrelated changes, dead code, debug logs.
 
 Do not report style that the linter/formatter already enforces.

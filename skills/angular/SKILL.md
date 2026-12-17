@@ -5,7 +5,15 @@ description: Angular (v17+) patterns — standalone components, signals, input()
 
 # Angular (modern, v17+)
 
+**Builds on `typescript`** (strict+, no `any`/casts, Zod at boundaries, typescript-eslint, Prettier, pnpm). Load it too.
+
 First read `@angular/core` version in package.json. Rules below marked (vN+) apply only from that version.
+
+## TypeScript specifics for Angular
+- `tsconfig.json` `angularCompilerOptions`: `strictTemplates: true`, `strictInjectionParameters: true`, `strictInputAccessModifiers: true`, `extendedDiagnostics` errors on. Never turn these off.
+- Typed everything: `input.required<Order>()`, `output<OrderId>()`, `signal<Load<Order[]>>(...)`, typed Reactive/Signal forms (no `UntypedFormGroup`).
+- HTTP responses are `unknown` until validated: parse with a Zod schema in the API service (`map(res => OrderList.parse(res))`), or use a generated client the team trusts.
+- Lint: angular-eslint flat configs (`tsRecommended`, `templateRecommended`, `templateAccessibility`) combined with typescript-eslint `strictTypeChecked`.
 
 ## Components
 - Standalone only, no NgModules for new code. (v19+) standalone is the default: do NOT write `standalone: true`.
@@ -67,9 +75,9 @@ If the project's version lacks `resource`/`rxResource`, use `toSignal(...)` or a
 - One API service per resource, typed from the OpenAPI spec (generated client preferred).
 
 ## Testing
-- Check the configured runner (`angular.json` test builder: Karma/Jasmine, Jest, or Vitest) and follow it.
+- Check the configured runner (`angular.json` test builder) and follow it. New projects: Vitest if the project's Angular version supports the Vitest builder; ask before migrating an existing Karma/Jest setup.
 - `TestBed` with `provideHttpClientTesting()`, set inputs with `fixture.componentRef.setInput()`.
 - Query by role/text (Angular Testing Library if installed).
 
 ## Do not
-`NgModule` for new code · `standalone: true` (v19+) · `@Input/@Output` decorators · `*ngIf/*ngFor` · `CommonModule` · `ngClass/ngStyle` · `effect` to sync signals · `signal.mutate` · manual `subscribe` without `takeUntilDestroyed` · `any` · `bypassSecurityTrust*` on user data.
+`NgModule` for new code · `standalone: true` (v19+) · `@Input/@Output` decorators · `*ngIf/*ngFor` · `CommonModule` · `ngClass/ngStyle` · `effect` to sync signals · `signal.mutate` · manual `subscribe` without `takeUntilDestroyed` · `any` / `$any()` in templates · disabling `strictTemplates` · `bypassSecurityTrust*` on user data.

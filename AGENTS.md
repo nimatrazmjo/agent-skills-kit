@@ -6,13 +6,15 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 ## Working mode
 - Do not guess. If requirement, stack version, or contract is unclear: ask before coding.
 - For any task touching more than one layer (FE + BE, or 2+ services): use the `orchestrator` skill.
-- Before writing framework code: use the matching stack skill (`angular`, `react`, `nestjs`, `fastapi`, `django`).
+- Before writing code: load the language skill (`typescript` for Angular/React/NestJS, `python` for FastAPI/Django) AND the framework skill (`angular`, `react`, `nestjs`, `fastapi`, `django`).
+- Type safety is mandatory: TypeScript strict+ with no `any`; Python fully typed under `mypy --strict`. Never weaken type/lint config to make code pass.
 - Before infra/pipeline work: use `devops-core` + the tool skill (`docker`, `docker-compose`, `kubernetes`, `helm`, `terraform`, `opentofu`, `ansible`, `github-actions`, `gitlab-ci`, `azure-pipelines`, `argocd`, `aws`, `azure`, `gcp`, `observability`, `devsecops`).
-- Check installed versions (package.json / pyproject.toml / requirements*.txt) before using version-specific APIs.
+- Check installed versions (package.json / pyproject.toml / uv.lock) before using version-specific APIs.
+- Package managers: pnpm (Node), uv (Python).
 - Small diffs. No unrelated refactors. No new dependency without saying why.
 
 ## Quality gates (run before saying "done")
-- Build, lint, type-check, tests for every touched project. Report real output; never claim pass without running.
+- Build, lint, type-check (`tsc --noEmit` / `mypy`), tests for every touched project. Report real output; never claim pass without running.
 - New behaviour => new or updated test.
 
 ## Infrastructure safety (hard rule)
