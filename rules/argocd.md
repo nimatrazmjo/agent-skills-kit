@@ -14,7 +14,7 @@ MUST
 - Config repo separate from app source; Git is the source of truth.
 - Apps in a team `AppProject` with restricted `sourceRepos`/`destinations`.
 - `targetRevision` pinned per environment (tag/commit for prod); sync waves for ordering; `PreSync` hooks for migrations.
-- Secrets via External/Sealed Secrets/SOPS; image updates by committing tag/digest.
+- Secrets via External/Sealed Secrets/SOPS; image updates by committing the semver tag (rc to dev/staging, final to prod via PR).
 - Validate: render + `kubeconform`, `argocd app diff`.
 
 NEVER

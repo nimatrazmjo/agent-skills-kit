@@ -15,8 +15,9 @@ MUST
 - Every value documented in `values.yaml` and typed in `values.schema.json`; per-env files contain overrides only.
 - Names/labels from `_helpers.tpl`; `toYaml | nindent`; `required` for mandatory values; `.Release.Namespace`.
 - Config checksum annotation to roll pods on config change.
+- `image.tag` default `.Chart.AppVersion` (semver); third-party images at exact tags.
 - Validate: `helm lint`, `helm template | kubeconform`, `helm diff upgrade` before upgrades.
 
 NEVER
-- Secrets in values files; `latest` image default; hard-coded namespaces.
+- Secrets in values files; `latest` / major-only image tags; hard-coded namespaces.
 - `helm install/upgrade/uninstall/rollback` on a real cluster without user approval.

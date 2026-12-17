@@ -8,7 +8,7 @@ One source of skills/rules for Claude Code, GitHub Copilot, OpenAI Codex, Google
 |---|---|---|
 | Global rules | `AGENTS.md` (incl. infra safety rule) | always (keep short) |
 | Process | `orchestrator`, `api-contract`, `code-review`, `project-structure` | on demand |
-| Layer core | `frontend-core`, `backend-core`, `devops-core`, `devsecops` | with any stack of that layer |
+| Layer core | `frontend-core`, `backend-core`, `devops-core`, `devsecops`, `renovate` (version pinning) | with any stack of that layer |
 | Language | `typescript` (strict+, Zod, typescript-eslint, Prettier, pnpm, Vitest), `python` (3.12+, mypy --strict, ruff, uv, pytest) | with every framework of that language |
 | Frontend | `angular`, `react` | on demand, by description |
 | Backend | `nestjs`, `fastapi`, `django` | on demand |
@@ -33,6 +33,13 @@ Why a language layer: Angular, React and NestJS share the same TypeScript rules,
 - Repo level: skill `project-structure` (pnpm-workspace monorepo `apps/ packages/ contracts/ infra/ deploy/`, or separate repos; naming; tests in separate `test/`/`tests/` folders; lint-enforced import boundaries).
 - Per stack: `skills/<stack>/references/structure.md` (Angular, React/Next.js, NestJS, FastAPI, Django, Terraform/OpenTofu, Kubernetes, Helm, Ansible, Argo CD, CI). Loaded only when needed; the path rules make it a MUST.
 - Frontend: feature-based (`core/ shared/ features/`). Backend: feature modules, hexagonal (`domain/application/infrastructure/interface`) only for complex modules.
+
+### Version pinning (skill `renovate`)
+- Third-party images: exact tags (`node:24.24.0-slim`); never `latest` or major-only.
+- Own images: semver only (`api:1.4.2`); dev/staging get `1.5.0-rc.1`, prod gets the tested rc retagged `1.5.0`; each tag pushed once (registry tag immutability).
+- CI: pinned runner OS (`runs-on` / `vmImage: ubuntu-24.04`); actions at exact tags `@vX.Y.Z` (zizmor `unpinned-uses: ref-pin`); Azure tasks at full version.
+- Runtimes exact (`.nvmrc`, `.python-version`) and equal to the image tags.
+- Renovate PRs keep it all current: runtimes grouped, other minor/patch grouped, never automerged.
 
 Orchestrator order: contract -> backend -> frontend -> devops -> review.
 Safety: agents never apply/upgrade/delete/sync/push against real environments without explicit user approval. Read-only commands such as plan, lint and diff are allowed.
@@ -85,10 +92,11 @@ Requires Python 3.12+ (stdlib only). `sync.sh` is a wrapper for `sync.py`.
 - typescript-eslint typed linting: [docs](https://typescript-eslint.io/getting-started/typed-linting)
 - NestJS + Vitest/SWC: [recipe](https://docs.nestjs.com/recipes/swc)
 - pnpm in Docker: [pnpm.io/docker](https://pnpm.io/docker)
-- uv in Docker: [astral-sh/uv-docker-example](https://github.com/astral-sh/uv-docker-example)
+- uv in Docker: [uv docs](https://docs.astral.sh/uv/guides/integration/docker/), [astral-sh/uv-docker-example](https://github.com/astral-sh/uv-docker-example)
 - Terraform: [hashicorp/agent-skills](https://github.com/hashicorp/agent-skills)
 - OpenTofu: [state encryption docs](https://opentofu.org/docs/language/state/encryption/)
 - GitHub Actions: [secure use reference](https://docs.github.com/en/actions/reference/security/secure-use), [pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target)
 - GitLab CI: [ID token OIDC](https://docs.gitlab.com/ci/secrets/id_token_authentication/), [cloud services](https://docs.gitlab.com/ci/cloud_services/)
 - Argo CD: [best practices](https://argo-cd.readthedocs.io/en/latest/user-guide/best_practices/)
+- Pinning: [Renovate docs](https://docs.renovatebot.com/) (Docker, GitHub Actions, Azure Pipelines managers), [zizmor unpinned-uses](https://docs.zizmor.sh/audits/#unpinned-uses), [GitHub immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), [Ubuntu 26.04 runners](https://github.blog/changelog/2026-09-17-ubuntu-26-generally-available-and-latest-migration), [Azure task versions](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/tasks), [Azure hosted images](https://learn.microsoft.com/en-us/azure/devops/pipelines/agents/hosted), [buildx imagetools create](https://github.com/docker/buildx/blob/master/docs/reference/buildx_imagetools_create.md)
 - Community DevOps skill sets reviewed: Jeffallan/claude-skills, akin-ozer/cc-devops-skills, pedronauck/skills

@@ -24,7 +24,7 @@ Always print the current context first: `kubectl config current-context`, `terra
 
 ## Environments
 - Same code, different config per environment (tfvars, Helm values, Kustomize overlays, pipeline variables).
-- Promote the same artifact (image digest, chart version, module version) between environments; never rebuild for prod.
+- Promote the same artifact (image version, chart version, module version) between environments; never rebuild for prod. Images: `X.Y.Z-rc.N` to dev/staging, then the tested rc retagged as `X.Y.Z` to prod (see `docker`).
 - Prod changes need review + approval gate in CI/CD.
 
 ## Secrets
@@ -36,10 +36,13 @@ Always print the current context first: `kubectl config current-context`, `terra
 - Separate identities per pipeline/environment; scope roles to the minimum resources and actions.
 - No `*:*` policies, no cluster-admin for apps, no Owner/Editor for CI.
 
-## Pinning and reproducibility
-- Pin versions: base images (tag + digest for prod), providers, modules, charts, actions, collections, tool versions.
-- Lock files committed (`.terraform.lock.hcl`, `Chart.lock`, `requirements.yml` versions).
-- Automate updates (Renovate / Dependabot) instead of floating `latest`.
+## Pinning and reproducibility (team policy; details + renovate.json: skill `renovate`)
+- Third-party images: exact version tags (`node:24.24.0-slim`); never `latest` or major-only (`node:24`).
+- Own images: semver only (`api:1.4.2`; pre-release `1.5.0-rc.1` for dev/staging); each tag pushed once; registry tag immutability on.
+- CI: pinned runner image (`ubuntu-24.04`, never `*-latest`); actions at exact tags (`@vX.Y.Z`); Azure tasks at full version; GitLab components at exact versions.
+- Runtimes exact and equal everywhere: `.nvmrc` / `.python-version` = image tags = CI.
+- Providers, modules, charts, collections: version constraints + committed lock files (`.terraform.lock.hcl`, `Chart.lock`, `requirements.yml` versions).
+- Updates arrive only as Renovate PRs reviewed by a human; never automerge.
 
 ## Operability
 - Every deploy is reversible: know the rollback command/path before rollout.

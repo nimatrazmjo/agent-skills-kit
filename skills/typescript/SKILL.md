@@ -77,7 +77,7 @@ export default tseslint.config(
 
 ## Tooling
 - **pnpm**: `pnpm install --frozen-lockfile` in CI; commit `pnpm-lock.yaml`; pin with `"packageManager": "pnpm@x.y.z"` in package.json; workspaces via `pnpm-workspace.yaml` in monorepos.
-- Node version pinned (`.nvmrc` / `engines` / `.node-version`).
+- Exact Node version in `.nvmrc` (`24.24.0`, never `24` or `lts/*`), the same as the Docker `node:<x.y.z>` tag and CI (`node-version-file: .nvmrc`); `engines.node` must allow it. Renovate updates them together.
 - **Vitest** for tests (Angular follows its configured builder). Tests in `test/unit|integration|e2e` (not co-located); set the runner `include` and `tsconfig.spec.json` accordingly.
 - Import boundaries enforced with `eslint-plugin-boundaries` (see skill `project-structure`). Type-level tests with `expectTypeOf` where types are the API.
 - Scripts expected in package.json: `typecheck` (`tsc --noEmit`), `lint`, `format`, `test`, `build`. Run all before "done".

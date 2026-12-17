@@ -377,7 +377,7 @@ def main() -> None:
     skills += (
         (["frontend-core"] if has_fe else [])
         + (["backend-core"] if has_be else [])
-        + (["devops-core", "devsecops"] if has_ops else [])
+        + (["devops-core", "devsecops", "renovate"] if has_ops else [])
     )
 
     # skills

@@ -12,7 +12,7 @@ Follow what the project already uses; otherwise these are the common open-source
 |---|---|---|
 | pre-commit / PR | secrets | `gitleaks` (pre-commit hook + CI) |
 | PR | SAST | CodeQL / Semgrep |
-| PR | dependencies (SCA) | `trivy fs`, `osv-scanner`, Dependabot/Renovate alerts |
+| PR | dependencies (SCA) | `trivy fs`, `osv-scanner`; Renovate update PRs |
 | PR | IaC misconfig | `checkov`, `trivy config` (Terraform, K8s, Helm, Dockerfile) |
 | PR | Dockerfile lint | `hadolint` |
 | build | image vulnerabilities | `trivy image` / `grype` on the built image |
@@ -24,7 +24,7 @@ Follow what the project already uses; otherwise these are the common open-source
 - **Gate**: fail the build on any CRITICAL or HIGH finding (vulnerabilities, IaC misconfig, secrets) — e.g. `trivy ... --severity CRITICAL,HIGH --exit-code 1`, `checkov --hard-fail-on CRITICAL,HIGH`, gitleaks any finding. Report MEDIUM/LOW without failing.
 - `--ignore-unfixed` only with the user's approval. Never lower the threshold or remove a gate to make a pipeline pass.
 - Suppressions only with a reason and expiry (`.trivyignore` / checkov skip comment with justification).
-- Scan the exact artifact you deploy (by digest).
+- Scan and sign the exact image you deploy: the rc (`api:1.5.0-rc.1`). The final `api:1.5.0` is the same image retagged (same digest), so scan results and cosign signatures still apply.
 - Upload results as SARIF to the code-scanning UI when the platform supports it.
 - Secrets found in history: rotate the secret first, then clean history. Rewriting history alone is not a fix.
 - CI tokens least privilege; third-party CI steps pinned (see `github-actions` / `gitlab-ci` / `azure-pipelines`).

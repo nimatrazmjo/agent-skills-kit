@@ -24,13 +24,13 @@ Manifests themselves follow `kubernetes` / `helm`. This skill covers delivery.
 - `ignoreDifferences` only for fields mutated by controllers (e.g. HPA-managed replicas), narrowly scoped.
 
 ## Image updates
-CI builds image -> commits new tag/digest to the config repo (PR for prod), or Argo CD Image Updater with git write-back. Never point at `latest`.
+Release CI commits the new semver tag to the config repo: `X.Y.Z-rc.N` to dev/staging, `X.Y.Z` (the retagged rc) to prod via reviewed PR. Or Argo CD Image Updater with git write-back and the `semver` strategy. Never `latest` or git-sha tags.
 
 ## Secrets
 External Secrets Operator / Sealed Secrets / SOPS (via plugin). No plain Secrets in Git.
 
 ## Promotion
-dev auto-sync from main; staging/prod via PR changing the overlay/values (reviewed). Same image digest promoted.
+dev auto-sync from main; staging/prod via PR changing the overlay/values (reviewed). Same image promoted: prod's `X.Y.Z` is the tested rc retagged, not a rebuild.
 
 ## Validate (read-only)
 `kubectl kustomize` / `helm template` + `kubeconform` on the rendered output · `argocd app diff <app>` · `argocd app get <app>`.

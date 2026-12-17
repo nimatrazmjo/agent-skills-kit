@@ -30,7 +30,7 @@ Task: <feature>
 Contract: <endpoints / events / types>   (skill: api-contract)
 BE tasks: [...]                          (skill: <be-stack>, <language>, backend-core)
 FE tasks: [...]                          (skill: <fe-stack>, typescript, frontend-core)
-Ops tasks: [...]                         (skill: devops-core, devsecops, <tools>)
+Ops tasks: [...]                         (skill: devops-core, devsecops, renovate, <tools>)
 Approvals needed: [commands that change real environments]
 Verify:   build + lint + tests each project, then contract check
 Open questions: [...]

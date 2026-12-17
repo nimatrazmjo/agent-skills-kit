@@ -7,7 +7,7 @@ description: Python language rules for every Python project (FastAPI, Django, sc
 
 ## Project setup (uv)
 - `pyproject.toml` is the single config file. `requires-python = ">=3.12"`.
-- **uv** manages Python, venv, and lock: `uv sync --locked` (CI), `uv add <pkg>`, `uv add --dev <pkg>`, `uv run <cmd>`. Commit `uv.lock` and `.python-version`.
+- **uv** manages Python, venv, and lock: `uv sync --locked` (CI), `uv add <pkg>`, `uv add --dev <pkg>`, `uv run <cmd>`. Commit `uv.lock` and `.python-version` with an exact version (`uv python pin 3.12.16`), the same as the Docker `python:<x.y.z>` tag; Renovate updates them together.
 - No `requirements.txt` as source of truth (export only if a tool needs it: `uv export`).
 - Layout: `src/<package>/` for libraries; app layout per framework skill.
 

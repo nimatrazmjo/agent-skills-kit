@@ -8,7 +8,7 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 - For any task touching more than one layer (FE + BE, or 2+ services): use the `orchestrator` skill.
 - Before writing code: load the language skill (`typescript` for Angular/React/NestJS, `python` for FastAPI/Django) AND the framework skill (`angular`, `react`, `nestjs`, `fastapi`, `django`).
 - Type safety is mandatory: TypeScript strict+ with no `any`; Python fully typed under `mypy --strict`. Never weaken type/lint config to make code pass.
-- Before infra/pipeline work: use `devops-core` + the tool skill (`docker`, `docker-compose`, `kubernetes`, `helm`, `terraform`, `opentofu`, `ansible`, `github-actions`, `gitlab-ci`, `azure-pipelines`, `argocd`, `aws`, `azure`, `gcp`, `observability`, `devsecops`).
+- Before infra/pipeline work: use `devops-core` + the tool skill (`docker`, `docker-compose`, `kubernetes`, `helm`, `terraform`, `opentofu`, `ansible`, `github-actions`, `gitlab-ci`, `azure-pipelines`, `argocd`, `aws`, `azure`, `gcp`, `observability`, `devsecops`, `renovate`).
 - Check installed versions (package.json / pyproject.toml / uv.lock) before using version-specific APIs.
 - Package managers: pnpm (Node), uv (Python).
 - New files/folders: follow skill `project-structure` and the stack's `references/structure.md`. Ask before creating a new top-level folder.

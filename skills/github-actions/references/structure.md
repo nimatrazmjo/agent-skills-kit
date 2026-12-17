@@ -9,8 +9,9 @@
     reusable-node.yml  reusable-python.yml  reusable-docker.yml   # on: workflow_call
   actions/
     setup-pnpm/action.yml              # composite actions for repeated steps
-  dependabot.yml (or renovate.json at root)
+  zizmor.yml                           # unpinned-uses: ref-pin (team pins exact tags)
   CODEOWNERS
+renovate.json                          # repo root; see skill `renovate`
 ```
 - Monorepo: one CI workflow with `paths:` filters or a matrix over changed apps; deploy workflows per app.
 - Shared logic in reusable workflows/composite actions, not copy-paste.

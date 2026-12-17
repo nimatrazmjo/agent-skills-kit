@@ -14,7 +14,7 @@ Check: target cluster version, packaging (raw YAML / Kustomize / Helm -> use `he
 - `replicas >= 2` for prod + `PodDisruptionBudget` + `topologySpreadConstraints` (zone/node).
 - `resources.requests` cpu+memory always; memory `limits`; CPU limit only if the team policy wants it (CPU limits can cause throttling).
 - Probes: `readinessProbe` (traffic), `livenessProbe` (restart; don't point at dependencies), `startupProbe` for slow starts.
-- Image pinned by tag or digest, never `latest`; `imagePullPolicy` default.
+- Image at an exact version tag: own images semver (`api:1.4.2`), third-party exact (`redis:7.4.1`); never `latest` or major-only; `imagePullPolicy` default. Third-party tags: Renovate (`kubernetes` manager needs file patterns, see `renovate`); own tags: release flow.
 - Graceful shutdown: app handles SIGTERM; `terminationGracePeriodSeconds` fits drain time.
 - Config: ConfigMap; secrets from External Secrets / Sealed Secrets / CSI driver — no plain Secrets committed to Git.
 - Dedicated `ServiceAccount`; `automountServiceAccountToken: false` unless API access needed; RBAC Role (namespaced) with minimum verbs.
@@ -51,4 +51,4 @@ Apply/delete: only with approval (see `devops-core`), and prefer GitOps.
 `kubectl get pods` -> `describe pod` (events) -> `logs --previous` -> check probes/resources/image pull/config -> `get events --sort-by=.lastTimestamp`.
 
 ## Do not
-`latest` images · no requests · privileged/root containers · `hostPath`/`hostNetwork` for apps · Secrets in Git · liveness probe on DB dependency · `kubectl edit` in prod (drift) · default ServiceAccount with extra RBAC · cluster-admin bindings for apps.
+`latest` / major-only image tags · no requests · privileged/root containers · `hostPath`/`hostNetwork` for apps · Secrets in Git · liveness probe on DB dependency · `kubectl edit` in prod (drift) · default ServiceAccount with extra RBAC · cluster-admin bindings for apps.
