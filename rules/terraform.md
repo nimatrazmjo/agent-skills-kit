@@ -1,0 +1,22 @@
+---
+name: terraform
+stack: terraform
+scope: file
+globs: **/*.tf, **/*.tfvars, **/*.tftest.hcl
+description: Terraform hard rules.
+---
+
+# Terraform rules
+Details: load skills `terraform` + `devops-core` (+ cloud skill). Official extras: hashicorp/agent-skills.
+
+MUST
+- Pin `required_version`, providers (`~>`), and module versions; commit `.terraform.lock.hcl`.
+- Remote state with locking + encryption; one state per environment/blast radius.
+- `for_each` with stable keys; typed + described variables with `validation`; `sensitive = true` for secrets.
+- `moved`/`import`/`removed` blocks instead of state commands; `prevent_destroy` on stateful resources.
+- Tags via `default_tags`/`local.tags`.
+- Validate: `terraform fmt -check -recursive`, `validate`, `tflint`, `checkov`/`trivy config`, `terraform test`, `plan -out`. Explain every destroy/replace.
+
+NEVER
+- `apply`, `destroy`, `import`, `state rm/mv`, `-auto-approve` without user approval.
+- Local state for shared infra; secrets in tfvars/outputs; `count` over changing lists; `-target` as routine.

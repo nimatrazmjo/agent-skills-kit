@@ -1,0 +1,20 @@
+---
+name: opentofu
+stack: opentofu
+scope: file
+globs: **/*.tf, **/*.tofu, **/*.tfvars, **/*.tftest.hcl
+description: OpenTofu hard rules.
+---
+
+# OpenTofu rules
+Details: load skills `opentofu` + `terraform` + `devops-core`. All Terraform rules apply with `tofu`.
+
+MUST
+- Check `tofu version`; use OpenTofu-only features (state encryption, `.tofu` files, newer language features) only when the version supports them.
+- State encryption with a KMS key provider and a documented key-rotation/fallback plan.
+- Commit the OpenTofu `.terraform.lock.hcl` (registry.opentofu.org hashes).
+- Migration from Terraform: back up state; `tofu plan` must be a no-op before switching CI.
+
+NEVER
+- `tofu apply/destroy/import/state *` without user approval.
+- OpenTofu-only syntax in `.tf` files that Terraform still reads.

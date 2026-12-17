@@ -1,0 +1,487 @@
+#!/usr/bin/env python3
+"""Install agent-skills-kit into a project for Claude Code, GitHub Copilot, Codex and Antigravity.
+
+Usage: sync.py <project-dir> [--stacks a,b,...] [--all] [--link] [--dry-run]
+
+Default: auto-detect stacks and the folders they live in.
+Writes:
+  .agents/skills/<skill>/               Codex, Antigravity, Copilot
+  .claude/skills/<skill>/               Claude Code
+  .claude/agents/<agent>.md             Claude Code subagents
+  .github/agents/<agent>.agent.md       Copilot custom agents
+  .claude/rules/<rule>.md               Claude Code path-scoped rules   (paths:)
+  .github/instructions/<rule>.instructions.md  Copilot path rules      (applyTo:)
+  .agents/rules/<rule>.md               Antigravity rules               (trigger: glob)
+  <dir>/AGENTS.md managed rules block   Codex (nested AGENTS.md per folder)
+  AGENTS.md managed global block, CLAUDE.md "@AGENTS.md" import
+Kit-owned skills/agents/rules no longer selected are removed; other files are not touched.
+Stdlib only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import sys
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+SRC = Path(__file__).resolve().parent
+KIT = "agent-skills-kit"
+
+CORE_SKILLS = ["orchestrator", "api-contract", "code-review"]
+LANG_STACKS = ["typescript", "python"]
+FE_STACKS = ["angular", "react"]
+BE_STACKS = ["nestjs", "fastapi", "django"]
+OPS_STACKS = [
+    "docker",
+    "docker-compose",
+    "kubernetes",
+    "helm",
+    "terraform",
+    "opentofu",
+    "ansible",
+    "github-actions",
+    "gitlab-ci",
+    "azure-pipelines",
+    "argocd",
+    "aws",
+    "azure",
+    "gcp",
+    "observability",
+]
+ALL_STACKS = LANG_STACKS + FE_STACKS + BE_STACKS + OPS_STACKS
+TS_FRAMEWORKS = {"angular", "react", "nestjs"}
+PY_FRAMEWORKS = {"fastapi", "django"}
+
+PRUNE_DIRS = {
+    "node_modules",
+    ".git",
+    ".venv",
+    "venv",
+    ".terraform",
+    ".agents",
+    ".claude",
+    "dist",
+    "build",
+    ".next",
+    ".angular",
+    "__pycache__",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".pytest_cache",
+    "coverage",
+}
+PROJECT_MARKERS = {
+    "package.json",
+    "pyproject.toml",
+    "uv.lock",
+    "setup.py",
+    "requirements.txt",
+    "Chart.yaml",
+    "ansible.cfg",
+}
+MAX_DEPTH = 6
+MAX_READ = 512 * 1024
+
+# ---------------------------------------------------------------- files ----
+
+
+def walk(root: Path) -> list[PurePosixPath]:
+    out: list[PurePosixPath] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        rel = Path(dirpath).relative_to(root)
+        depth = 0 if str(rel) == "." else len(rel.parts)
+        dirnames[:] = [d for d in dirnames if d not in PRUNE_DIRS and depth < MAX_DEPTH]
+        for f in filenames:
+            out.append(PurePosixPath(*rel.parts, f) if str(rel) != "." else PurePosixPath(f))
+    return out
+
+
+_cache: dict[PurePosixPath, str] = {}
+
+
+def text(root: Path, rel: PurePosixPath) -> str:
+    if rel not in _cache:
+        try:
+            p = root / rel
+            _cache[rel] = "" if p.stat().st_size > MAX_READ else p.read_text(errors="ignore")
+        except OSError:
+            _cache[rel] = ""
+    return _cache[rel]
+
+
+# ------------------------------------------------------------- detection ---
+
+
+def detect(root: Path, files: list[PurePosixPath]) -> dict[str, list[PurePosixPath]]:
+    """Return stack -> evidence files (paths relative to root)."""
+
+    def s(f: PurePosixPath) -> str:
+        return "/" + str(f)  # leading slash so patterns can anchor on '/'
+
+    def by_name(rx: str) -> list[PurePosixPath]:
+        r = re.compile(rx)
+        return [f for f in files if r.search(s(f))]
+
+    def by_text(name_rx: str, text_rx: str) -> list[PurePosixPath]:
+        t = re.compile(text_rx, re.M)
+        return [f for f in by_name(name_rx) if t.search(text(root, f))]
+
+    pkg = r"/package\.json$"
+    py = r"/(pyproject\.toml|requirements[^/]*\.txt|Pipfile)$"
+    yml, tf = r"\.ya?ml$", r"\.(tf|tofu)$"
+    ev: dict[str, list[PurePosixPath]] = {}
+
+    def add(stack: str, found: list[PurePosixPath]) -> None:
+        if found:
+            ev.setdefault(stack, []).extend(found)
+
+    add("angular", by_text(pkg, r'"@angular/core"'))
+    add("react", by_text(pkg, r'"react"\s*:'))
+    add("nestjs", by_text(pkg, r'"@nestjs/core"'))
+    add("fastapi", by_text(py, r"(^|[^a-z])fastapi"))
+    add("django", by_text(py, r"(^|[^a-z])[Dd]jango"))
+    add("typescript", by_name(r"/tsconfig[^/]*\.json$"))
+    add("python", by_name(r"/(pyproject\.toml|uv\.lock|setup\.py)$"))
+    add("docker", by_name(r"/(Dockerfile|Containerfile)[^/]*$|\.Dockerfile$"))
+    add("docker-compose", by_name(r"/(docker-)?compose(\.[A-Za-z0-9_-]+)?\.ya?ml$"))
+    add("helm", by_name(r"/Chart\.yaml$"))
+    k8s = by_name(r"/kustomization\.ya?ml$") + [
+        f
+        for f in by_text(yml, r"^kind: *(Deployment|StatefulSet|DaemonSet|CronJob|Ingress)\s*$")
+        if "/templates/" not in s(f)
+    ]  # helm templates are covered by helm
+    add("kubernetes", k8s)
+    tofu = by_name(r"\.tofu$") + by_text(r"/\.terraform\.lock\.hcl$", r"registry\.opentofu\.org")
+    if tofu:
+        add("opentofu", tofu + by_name(r"\.tf$"))
+    else:
+        add("terraform", by_name(r"\.tf$"))
+    add("ansible", by_name(r"/ansible\.cfg$|/roles/[^/]+/tasks/main\.ya?ml$") + by_text(yml, r"ansible\.builtin\."))
+    add("github-actions", by_name(r"^/\.github/workflows/[^/]+\.ya?ml$"))
+    add("gitlab-ci", by_name(r"^/\.gitlab-ci\.ya?ml$"))
+    add("azure-pipelines", by_name(r"/(azure-pipelines[^/]*\.ya?ml)$|^/\.azure-pipelines/|^/\.azuredevops/.*\.ya?ml$"))
+    add("argocd", by_text(yml, r"apiVersion: *argoproj\.io/"))
+    add("aws", by_text(tf, r'hashicorp/aws|provider +"aws"') + by_name(r"/(cdk\.json|samconfig\.toml)$"))
+    add("azure", by_text(tf, r'hashicorp/azurerm|azure/azapi|provider +"azurerm"') + by_name(r"\.bicep$"))
+    add("gcp", by_text(tf, r'hashicorp/google|provider +"google"') + by_name(r"/cloudbuild\.ya?ml$"))
+    add(
+        "observability",
+        by_text(f"{pkg}|{py}", r"opentelemetry") + by_name(r"/(prometheus|otel[^/]*|otelcol[^/]*)\.ya?ml$"),
+    )
+
+    # framework implies language, evidence = framework manifests
+    for fw in TS_FRAMEWORKS & ev.keys():
+        ev.setdefault("typescript", []).extend(ev[fw])
+    for fw in PY_FRAMEWORKS & ev.keys():
+        ev.setdefault("python", []).extend(ev[fw])
+    return ev
+
+
+def project_root(root: Path, f: PurePosixPath) -> PurePosixPath:
+    """Nearest ancestor dir of f holding a project marker; else f's own dir (e.g. infra/ for *.tf)."""
+    d = f.parent
+    while str(d) not in ("", "."):
+        if any((root / d / m).exists() for m in PROJECT_MARKERS):
+            return d
+        d = d.parent
+    if f.parts and f.parts[0].startswith("."):  # .github/, .gitlab/, .azuredevops/ -> repo root
+        return PurePosixPath(".")
+    return f.parent
+
+
+def collapse(dirs: set[PurePosixPath]) -> list[PurePosixPath]:
+    """Drop dirs that are inside another dir in the set."""
+    if PurePosixPath(".") in dirs:
+        return [PurePosixPath(".")]
+    keep = [d for d in dirs if not any(o != d and o in d.parents for o in dirs)]
+    return sorted(keep, key=str)
+
+
+# ----------------------------------------------------------------- rules ---
+
+
+@dataclass
+class Rule:
+    name: str
+    stack: str
+    scope: str  # file | project | evidence
+    globs: list[str]
+    description: str
+    body: str
+
+
+def load_rules() -> dict[str, Rule]:
+    rules: dict[str, Rule] = {}
+    for p in sorted((SRC / "rules").glob("*.md")):
+        raw = p.read_text()
+        m = re.match(r"^---\n(.*?)\n---\n\n?(.*)$", raw, re.S)
+        if not m:
+            sys.exit(f"error: bad frontmatter in {p}")
+        meta = dict(line.split(": ", 1) for line in m.group(1).splitlines() if ": " in line)
+        rules[meta["name"]] = Rule(
+            meta["name"],
+            meta["stack"],
+            meta["scope"],
+            [g.strip() for g in meta["globs"].split(",") if g.strip()],
+            meta["description"],
+            m.group(2),
+        )
+    return rules
+
+
+def scope_dirs(root: Path, rule: Rule, evidence: list[PurePosixPath]) -> list[PurePosixPath]:
+    if not evidence:
+        return [PurePosixPath(".")]
+    if rule.scope == "evidence":
+        return collapse({f.parent if str(f.parent) != "" else PurePosixPath(".") for f in evidence})
+    return collapse({project_root(root, f) for f in evidence})
+
+
+def prefixed(rule: Rule, dirs: list[PurePosixPath]) -> list[str]:
+    if rule.scope == "file" or dirs == [PurePosixPath(".")]:
+        return rule.globs
+    out: list[str] = []
+    for d in dirs:
+        for g in rule.globs:
+            out.append(f"{d}/{g}")
+    return out
+
+
+def render(fmt: str, rule: Rule, globs: list[str]) -> str:
+    header = f"<!-- generated by {KIT} from rules/{rule.name}.md; edit the source, not this file -->\n"
+    if fmt == "claude":
+        paths = "\n".join(f'  - "{g}"' for g in globs)
+        return f"---\npaths:\n{paths}\n---\n{header}\n{rule.body}"
+    if fmt == "copilot":
+        return f'---\napplyTo: "{",".join(globs)}"\n---\n{header}\n{rule.body}'
+    if fmt == "antigravity":
+        return (
+            f'---\ntrigger: glob\ndescription: "{rule.description}"\nglobs: "{", ".join(globs)}"\n---\n'
+            f"{header}\n{rule.body}"
+        )
+    raise ValueError(fmt)
+
+
+RULE_TARGETS = {
+    "claude": (".claude/rules", "{}.md"),
+    "copilot": (".github/instructions", "{}.instructions.md"),
+    "antigravity": (".agents/rules", "{}.md"),
+}
+
+# ------------------------------------------------------------------- io ----
+
+
+class IO:
+    def __init__(self, dest: Path, dry: bool, link: bool) -> None:
+        self.dest, self.dry, self.link = dest, dry, link
+
+    def _log(self, msg: str) -> None:
+        print(f"[dry-run] {msg}")
+
+    def rm(self, p: Path) -> None:
+        if not (p.exists() or p.is_symlink()):
+            return
+        if self.dry:
+            return self._log(f"rm {p}")
+        if p.is_dir() and not p.is_symlink():
+            shutil.rmtree(p)
+        else:
+            p.unlink()
+
+    def copy_dir(self, src: Path, dst: Path) -> None:
+        self.rm(dst)
+        if self.dry:
+            return self._log(f"{'link' if self.link else 'copy'} {src} -> {dst}")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.symlink_to(src) if self.link else shutil.copytree(src, dst)
+
+    def copy_file(self, src: Path, dst: Path) -> None:
+        self.rm(dst)
+        if self.dry:
+            return self._log(f"{'link' if self.link else 'copy'} {src} -> {dst}")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.symlink_to(src) if self.link else shutil.copy2(src, dst)
+
+    def write(self, dst: Path, content: str) -> None:
+        if self.dry:
+            return self._log(f"write {dst}")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.is_symlink():
+            dst.unlink()
+        dst.write_text(content)
+
+
+def set_block(io: IO, path: Path, tag: str, content: str | None, new_file_tail: str = "") -> None:
+    """Insert/replace/remove a managed block <!-- KIT:tag:start --> ... <!-- KIT:tag:end -->."""
+    start, end = f"<!-- {KIT}:{tag}:start -->", f"<!-- {KIT}:{tag}:end -->"
+    block = f"{start}\n{content.rstrip()}\n{end}" if content is not None else ""
+    old = path.read_text() if path.exists() else None
+    if old is not None and start in old and end in old:
+        pre, rest = old.split(start, 1)
+        _, post = rest.split(end, 1)
+        new = (pre + block + post) if block else (pre.rstrip("\n") + "\n" + post.lstrip("\n"))
+        if not new.strip():
+            io.rm(path)
+            return
+    elif block:
+        new = (old.rstrip("\n") + "\n\n" + block + "\n") if old else (block + "\n" + new_file_tail)
+    else:
+        return
+    if new != old:
+        io.write(path, new)
+
+
+# ----------------------------------------------------------------- main ----
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("dest")
+    ap.add_argument("--stacks", default="")
+    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--link", action="store_true", help="symlink instead of copy (local use only)")
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args()
+
+    dest = Path(a.dest).resolve()
+    if not dest.is_dir():
+        sys.exit(f"error: {a.dest} is not a directory")
+    io = IO(dest, a.dry_run, a.link)
+
+    files = walk(dest)
+    evidence = detect(dest, files)
+
+    if a.all:
+        stacks = list(ALL_STACKS)
+    elif a.stacks:
+        stacks = [s.strip() for s in a.stacks.split(",") if s.strip()]
+        bad = [s for s in stacks if s not in ALL_STACKS]
+        if bad:
+            sys.exit(f"error: unknown stack {bad} (valid: {' '.join(ALL_STACKS)})")
+    else:
+        stacks = [s for s in ALL_STACKS if s in evidence]
+        print(f"detected stacks: {','.join(stacks) or 'none'}")
+
+    st = set(stacks)
+    if st & TS_FRAMEWORKS:
+        st.add("typescript")
+    if st & PY_FRAMEWORKS:
+        st.add("python")
+    has_fe, has_be, has_ops = bool(st & set(FE_STACKS)), bool(st & set(BE_STACKS)), bool(st & set(OPS_STACKS))
+
+    skills = CORE_SKILLS + [s for s in ALL_STACKS if s in st]
+    skills += (
+        (["frontend-core"] if has_fe else [])
+        + (["backend-core"] if has_be else [])
+        + (["devops-core", "devsecops"] if has_ops else [])
+    )
+
+    # skills
+    kit_skills = [p.name for p in (SRC / "skills").iterdir() if p.is_dir()]
+    removed: list[str] = []
+    for target in (".agents/skills", ".claude/skills"):
+        for sk in kit_skills:
+            dst = dest / target / sk
+            if sk in skills:
+                io.copy_dir(SRC / "skills" / sk, dst)
+            elif dst.exists() or dst.is_symlink():
+                io.rm(dst)
+                removed.append(f"{target}/{sk}")
+    print(f"skills: {' '.join(skills)}")
+
+    # agents
+    want_agent = {"frontend-dev": has_fe, "backend-dev": has_be, "devops-dev": has_ops}
+    for agent_file in sorted((SRC / "agents").glob("*.md")):
+        n = agent_file.stem
+        for dst in (dest / ".claude/agents" / f"{n}.md", dest / ".github/agents" / f"{n}.agent.md"):
+            if want_agent.get(n, True):
+                io.copy_file(agent_file, dst)
+            elif dst.exists() or dst.is_symlink():
+                io.rm(dst)
+                removed.append(str(dst.relative_to(dest)))
+
+    # rules
+    rules = load_rules()
+    # rule "x" belongs to stack "x"; "testing-<lang>" rules belong to their language stack
+    active = {n: r for n, r in rules.items() if r.stack in st}
+    codex: dict[PurePosixPath, list[Rule]] = {}
+    for name, rule in rules.items():
+        for fmt, (folder, pattern) in RULE_TARGETS.items():
+            dst = dest / folder / pattern.format(name)
+            if name in active:
+                dirs = scope_dirs(dest, rule, evidence.get(rule.stack, []))
+                io.write(dst, render(fmt, rule, prefixed(rule, dirs)))
+            elif dst.exists():
+                io.rm(dst)
+                removed.append(str(dst.relative_to(dest)))
+        if name in active:
+            for d in scope_dirs(dest, rule, evidence.get(rule.stack, [])):
+                codex.setdefault(d, []).append(rule)
+    print(f"rules: {' '.join(active) or 'none'}")
+
+    # Codex: nested AGENTS.md rules blocks (remove stale blocks first)
+    marker = f"<!-- {KIT}:rules:start -->"
+    for f in files:
+        if f.name == "AGENTS.md" and marker in text(dest, f) and f.parent not in codex:
+            set_block(io, dest / f, "rules", None)
+            removed.append(f"{f} (rules block)")
+    # Codex reads AGENTS.md only from repo root down to its working dir, so the root block indexes
+    # the nested files and tells the agent to read the one for the folder it edits.
+    nested = {d: rs for d, rs in codex.items() if str(d) != "."}
+    if nested:
+        codex.setdefault(PurePosixPath("."), [])
+    for d, rs in sorted(codex.items(), key=lambda kv: str(kv[0])):
+        where = "this folder" if str(d) != "." else "this repository"
+        body = f"# Path rules for {where} (generated by {KIT}; edit rules/*.md in the kit)\n"
+        if str(d) == "." and nested:
+            body += (
+                "\nBefore editing files in a folder below, read that folder's AGENTS.md and follow it:\n"
+                + "\n".join(
+                    f"- `{n}/AGENTS.md`: {', '.join(r.name for r in nested[n])}" for n in sorted(nested, key=str)
+                )
+                + "\n"
+            )
+        body += "\n" + "\n".join(r.body.replace("\n# ", "\n## ").replace("# ", "## ", 1) for r in rs)
+        set_block(io, dest / d / "AGENTS.md", "rules", body)
+    if codex:
+        print(
+            "codex AGENTS.md rules: "
+            + " ".join("AGENTS.md" if str(d) == "." else f"{d}/AGENTS.md" for d in sorted(codex, key=str))
+        )
+
+    if removed:
+        print("removed: " + " ".join(removed))
+
+    # root AGENTS.md global block (migrate pre-0.3 unnamed markers) + CLAUDE.md import
+    ag = dest / "AGENTS.md"
+    if ag.exists():
+        old_ag = ag.read_text()
+        migrated = old_ag.replace(f"<!-- {KIT}:start -->", f"<!-- {KIT}:global:start -->").replace(
+            f"<!-- {KIT}:end -->", f"<!-- {KIT}:global:end -->"
+        )
+        if migrated != old_ag:
+            io.write(ag, migrated)
+    global_rules = (SRC / "AGENTS.md").read_text()
+    set_block(
+        io,
+        dest / "AGENTS.md",
+        "global",
+        global_rules,
+        new_file_tail="\n<!-- Project-specific rules below this line -->\n",
+    )
+    cm = dest / "CLAUDE.md"
+    old = cm.read_text() if cm.exists() else None
+    if old is None:
+        io.write(cm, "@AGENTS.md\n\n# Claude-specific notes\n")
+    elif not re.search(r"^@AGENTS\.md$", old, re.M):
+        io.write(cm, "@AGENTS.md\n\n" + old)
+
+    print(f"done -> {dest}")
+
+
+if __name__ == "__main__":
+    main()

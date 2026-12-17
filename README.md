@@ -17,10 +17,17 @@ One source of skills/rules for Claude Code, GitHub Copilot, OpenAI Codex, Google
 | CI/CD | `github-actions`, `gitlab-ci`, `azure-pipelines`, `argocd` | on demand |
 | Cloud / ops | `aws`, `azure`, `gcp`, `observability` | on demand |
 | Roles | `agents/frontend-dev`, `backend-dev`, `devops-dev`, `reviewer` | subagents (Claude, Copilot) |
+| Path rules | `rules/*.md`: language, framework, testing, DevOps file rules | automatically when matching files are touched |
 
 Why not one full-stack skill: skills load on demand by description, so a full-stack skill puts unrelated and conflicting patterns into context.
 Why not just FE/BE/Ops: the patterns differ by framework and tool, not by layer. Shared rules go in `*-core`.
 Why a language layer: Angular, React and NestJS share the same TypeScript rules, and FastAPI and Django share the same Python typing rules. Each framework skill says "builds on `typescript`/`python`" and adds only its own type specifics, such as Angular `strictTemplates`, Nest decorator metadata and `django-stubs`.
+
+### Rules vs skills
+- **Rule**: 10–25 lines of MUST/NEVER, loaded automatically for matching files, ends with "load skill X".
+- **Skill**: full know-how and examples, loaded when the agent decides the task needs it.
+- One source of truth: details live in the skill; the rule only enforces the hard limits.
+- Framework rules are scoped to the folder where the framework was detected (e.g. `web/**/*.ts` = Angular, `api/**/*.ts` = NestJS), so monorepos don't mix patterns.
 
 Orchestrator order: contract -> backend -> frontend -> devops -> review.
 Safety: agents never apply/upgrade/delete/sync/push against real environments without explicit user approval. Read-only commands such as plan, lint and diff are allowed.
@@ -41,9 +48,13 @@ Language skills are added automatically with their frameworks, or detected from 
 | `.claude/skills/*` | Claude Code |
 | `.claude/agents/*.md` | Claude Code subagents |
 | `.github/agents/*.agent.md` | Copilot custom agents |
-| `AGENTS.md` (managed block) | Codex, Antigravity, Copilot; Claude via `@AGENTS.md` in `CLAUDE.md` |
+| `.claude/rules/*.md` (`paths:`) | Claude Code path rules |
+| `.github/instructions/*.instructions.md` (`applyTo:`) | Copilot path rules |
+| `.agents/rules/*.md` (`trigger: glob`) | Antigravity path rules |
+| `<folder>/AGENTS.md` (managed `rules` block) | Codex: nested rules per folder. The root block lists them, because Codex only reads AGENTS.md from the repo root down to its working folder |
+| `AGENTS.md` (managed `global` block) | Codex, Antigravity, Copilot; Claude via `@AGENTS.md` in `CLAUDE.md` |
 
-You can run it again safely: it replaces only the managed block and the kit skill folders, and removes kit skills/agents that are no longer selected. Your own skills are not touched. Project-specific rules go outside the markers.
+You can run it again safely: it rewrites only the managed blocks and the kit's own files, and removes kit skills, agents, rules and rules blocks that are no longer selected. Your own skills are not touched. Project-specific rules go outside the markers.
 
 Separate repos (FE / BE / infra): run it in each repo.
 
@@ -52,11 +63,18 @@ Our `terraform` skill holds the team baseline. Also install HashiCorp's official
 - Claude Code: `claude plugin marketplace add hashicorp/agent-skills`, then install the terraform plugin
 - Others: `npx skills add hashicorp/agent-skills/plugins/terraform/skills/<skill>`
 
+Requires Python 3.12+ (stdlib only). `sync.sh` is a wrapper for `sync.py`.
+
+## Add a rule
+`rules/<name>.md` with frontmatter `name`, `stack` (the stack that activates it), `scope` (`file` = globs as-is; `project` = prefixed with each detected project folder; `evidence` = prefixed with the folders where the files were found), `globs` (comma-separated), `description`. Keep the body short and end it with the skill to load.
+
 ## Add a stack
 1. Add `skills/<name>/SKILL.md`. Its frontmatter `description` says what the skill does and when to use it.
-2. Add `<name>` to `FE_STACKS`, `BE_STACKS` or `OPS_STACKS` and add a detection rule in `detect()` in `sync.sh`.
+2. Add `<name>` to `FE_STACKS`, `BE_STACKS` or `OPS_STACKS` and add a detection rule in `detect()` in `sync.py`.
+3. Optional: add `rules/<name>.md`.
 
 ## Sources (checked 2026-12)
+- Rule formats: [Copilot path instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions-in-your-ide/add-repository-instructions-in-your-ide), [Antigravity rules](https://antigravity.google/docs/rules), [Codex AGENTS.md](https://developers.openai.com/codex/guides/agents-md), Claude Code `.claude/rules` (Claude Code memory docs)
 - Skill paths: [Copilot](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills), [VS Code](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference), [Codex](https://developers.openai.com/codex/skills), [Antigravity skills](https://antigravity.google/docs/skills), [Antigravity rules](https://antigravity.google/docs/rules)
 - Angular: angular/angular `packages/core/resources/best-practices.md`
 - typescript-eslint typed linting: [docs](https://typescript-eslint.io/getting-started/typed-linting)

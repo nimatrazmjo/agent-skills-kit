@@ -1,0 +1,23 @@
+---
+name: typescript
+stack: typescript
+scope: file
+globs: **/*.ts, **/*.tsx, **/*.mts, **/*.cts
+description: TypeScript hard rules (strict+, no any, Zod at boundaries).
+---
+
+# TypeScript rules
+Details and examples: load skill `typescript`.
+
+MUST
+- Keep tsconfig strict+ (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`). Never loosen it to compile.
+- Treat untrusted data as `unknown`; parse with Zod at boundaries (API responses, env, JSON.parse, storage, URL params); use `z.infer` types.
+- Explicit return types on exported functions; `import type` for type-only imports.
+- Model states with discriminated unions; exhaustive `switch` with `never`.
+- `catch (e: unknown)` and narrow. Await or explicitly `void` every promise.
+- Use pnpm (`pnpm install --frozen-lockfile`). Run `pnpm typecheck && pnpm lint && pnpm test` before done.
+
+NEVER
+- `any`, `as` casts to silence errors (only `as const` or right after validation), non-null `!`, `@ts-ignore`.
+- New `.js`/`.jsx` source files, `enum`, `Function`/`Object`/`{}` types.
+- Disable ESLint rules without `-- reason`; weaken typescript-eslint `strictTypeChecked`.
