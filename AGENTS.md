@@ -12,7 +12,8 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 - Check installed versions (package.json / pyproject.toml / uv.lock) first. Use the newest **stable** API of that version (stable = the framework's own docs/typings say so). Experimental, developer-preview, beta, canary, `unstable_`/`experimental_` APIs and config flags: only after asking. Never migrate existing code to newer APIs unless asked.
 - Package managers: pnpm (Node), uv (Python).
 - New files/folders: follow skill `project-structure` and the stack's `references/structure.md`. Ask before creating a new top-level folder.
-- Small diffs. No unrelated refactors. No new dependency without saying why.
+- Small diffs. No unrelated refactors.
+- Dependencies, native first: language/stdlib, platform (browser/Node) APIs, framework built-ins, packages already in the project. Add a package only if none of these can do it reasonably, and say why. Frontend runtime packages: ask before installing. Tooling the skills require (Zod, ESLint, Prettier, Vitest, pytest, ruff, mypy) is not a new package.
 
 ## Quality gates (run before saying "done")
 - Build, lint, type-check (`tsc --noEmit` / `mypy`), tests for every touched project. Report real output; never claim pass without running.

@@ -13,6 +13,7 @@ MUST
 - Keep tsconfig strict+ (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`). Never loosen it to compile.
 - Treat untrusted data as `unknown`; parse with Zod at boundaries (API responses, env, JSON.parse, storage, URL params); use `z.infer` types.
 - Explicit return types on exported functions; `import type` for type-only imports.
+- Built-ins before packages (table in skill `typescript`); keep the package the project already uses for a job, never add a second one. Frontend runtime packages: ask first.
 - Model states with discriminated unions; exhaustive `switch` with `never`.
 - `catch (e: unknown)` and narrow. Await or explicitly `void` every promise.
 - Use pnpm (`pnpm install --frozen-lockfile`). Run `pnpm typecheck && pnpm lint && pnpm test` before done.

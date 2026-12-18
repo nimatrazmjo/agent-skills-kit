@@ -82,5 +82,22 @@ export default tseslint.config(
 - Import boundaries enforced with `eslint-plugin-boundaries` (see skill `project-structure`). Type-level tests with `expectTypeOf` where types are the API.
 - Scripts expected in package.json: `typecheck` (`tsc --noEmit`), `lint`, `format`, `test`, `build`. Run all before "done".
 
+## Built-ins before packages (team policy)
+Check this table (and `frontend-core` for HTML/CSS) before adding a package. If the project already has a package for the job, keep using it; never add a second one. Frontend runtime packages: ask first.
+A built-in counts if it is Baseline widely available (web-features / MDN) or inside the project's browserslist; on Node, if the `.nvmrc` version has it (every row: Node 22+).
+
+| Need | Built-in | Instead of |
+|---|---|---|
+| Format dates, numbers, currency, relative time, lists | `Intl.DateTimeFormat`, `Intl.NumberFormat`, `Intl.RelativeTimeFormat`, `Intl.ListFormat`, `Intl.PluralRules` | moment, numeral; dayjs/date-fns just for formatting |
+| HTTP | `fetch` + `AbortController`, `AbortSignal.timeout()` (Angular: `HttpClient`) | axios, superagent |
+| IDs | `crypto.randomUUID()` (browser: HTTPS/localhost only) | uuid, nanoid |
+| Deep copy | `structuredClone()` | lodash `cloneDeep` |
+| Collections | `at`, `findLast`, `toSorted`/`toReversed`/`toSpliced`/`with`, `flat`/`flatMap`, `Object.groupBy`/`Map.groupBy`, `Object.hasOwn`, Set `union`/`intersection`/`difference` | lodash, underscore |
+| URLs, query strings | `URL`, `URLSearchParams`, `URL.canParse()` | qs, query-string, url-parse |
+| Strings | `replaceAll`, `Intl.Segmenter` (graphemes, words) | lodash string helpers, grapheme-splitter |
+| Deferred promise | `Promise.withResolvers()` | p-defer |
+
+Not widely available yet (Baseline "newly" in 2026-12): `Temporal`, `Intl.DurationFormat`. No browser use unless browserslist covers them; for heavy date math/time zones ask before adding a library. Tiny helpers (debounce, class-name join): write the few lines, no package.
+
 ## Do not
 `any` · `as` to silence errors · `!` to silence null checks · `@ts-ignore` · loosening tsconfig · `enum` for new code · `Function`/`Object`/`{}` types · unvalidated `JSON.parse` result used as a typed value · floating promises · npm/yarn commands in a pnpm project.

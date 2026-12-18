@@ -14,9 +14,10 @@ MUST
 - Function components with a named props type; `.tsx` only; extend natives with `ComponentProps<'x'>`.
 - Only stable APIs of the installed React/Next.js version; `unstable_`/canary/experimental APIs or Next `experimental` options only after asking.
 - Hooks only at top level; keep `react-hooks` lint on with `exhaustive-deps`.
-- Derive values during render; server data via the query lib / framework loader / server components; URL state in search params.
+- No new runtime package without asking; built-ins first (tables in skills `typescript` + `frontend-core`). react-hook-form, TanStack Query, store libs: only if already installed.
+- Derive values during render; server data via the installed query lib / framework loader / server components, else one fetch hook per resource (skill `react`); URL state in search params.
 - RSC (Next.js App Router): Server Components by default; `'use client'` only on interactive leaves; server-to-client props serializable; Server Functions authenticate, authorize and parse input with Zod.
-- Forms: react-hook-form + `zodResolver`.
+- Forms: React 19 `<form action>` + `useActionState` + Zod (react-hook-form + `zodResolver` only if installed).
 - Loading UI = skeleton with the content's layout (`isPending`, `<Suspense fallback>`, `loading.tsx`); refetch keeps data + `aria-busy`; submit = disabled button + "Saving…"; uploads = `<progress>`.
 - Stable ids as `key`. Error and empty states for every request.
 

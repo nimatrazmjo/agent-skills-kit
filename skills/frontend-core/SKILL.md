@@ -21,7 +21,7 @@ Framework-specific patterns are in `angular` / `react`; language rules in `types
 ## Loading states (team policy: skeleton everywhere, never a spinner)
 - Content loading (page, list, table, card, deferred section): a skeleton with the same layout and size as the real content, so nothing shifts when data arrives.
 - Skeleton when there is nothing to show yet (first load, or a new filter/page with no data yet). When data is on screen and only refreshes (refetch, reload, polling), keep it and set `aria-busy="true"`; never flash back to the skeleton.
-- One shared primitive (`Skeleton` in the shared UI folder, or the design system's skeleton if the project has one). Each feature composes it into a skeleton of its own layout (`OrderListSkeleton`).
+- One shared primitive (`Skeleton` in the shared UI folder, or the design system's skeleton if the project already has one); no skeleton package. Each feature composes it into a skeleton of its own layout (`OrderListSkeleton`).
 - Accessibility: skeleton shapes `aria-hidden="true"`; the loading region `aria-busy="true"` until content is in; visually hidden text says what loads ("Loading orders…").
 - Motion: pulse/shimmer off under `prefers-reduced-motion: reduce`.
 - Actions (submit/save/delete): no spinner and no skeleton. Disable the control, change its label ("Saving…"), keep the form visible.
@@ -32,6 +32,23 @@ Framework-specific patterns are in `angular` / `react`; language rules in `types
 @keyframes skeleton-pulse { 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 ```
+
+## Built-ins before packages (team policy: ask before any new runtime package)
+JS/Intl/fetch table: skill `typescript`. Same browser rule: Baseline widely available or inside the project's browserslist.
+
+| Need | Built-in | Instead of |
+|---|---|---|
+| Skeleton loader | `.skeleton` CSS + small `Skeleton` component (above) | react-loading-skeleton, ngx-skeleton-loader |
+| Modal dialog | `<dialog>` + `showModal()`: top layer, `::backdrop`, rest of page inert, Esc closes | modal libraries |
+| Accordion, disclosure | `<details>` / `<summary>` | accordion libraries |
+| Animations | CSS transitions/`@keyframes`, Web Animations `el.animate()`; Angular `animate.enter`/`animate.leave` | animation libraries, `@angular/animations` (deprecated) |
+| Lazy images, in-view, infinite scroll | `loading="lazy"`, `IntersectionObserver` | lazysizes, observer wrapper libraries |
+| Layout by size | container queries `@container`, `ResizeObserver` | resize-detector libraries, JS breakpoints |
+| Copy to clipboard | `navigator.clipboard.writeText()` (HTTPS only) | clipboard.js, copy-to-clipboard |
+| Form checks in the browser | `required`, `type`, `min`/`max`, `pattern` + Zod | extra validation libraries |
+| Nesting, variables in CSS | CSS nesting, custom properties | a preprocessor added just for these |
+
+Not widely available yet (Baseline "newly" in 2026-12): Popover API, anchor positioning, View Transitions, `content-visibility`, invoker commands (`commandfor`). Use them only if browserslist covers them; else the widely available option above, or ask.
 
 ## State
 - Keep state as local as possible. Server state (cache of API data) is separate from UI state.

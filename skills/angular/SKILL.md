@@ -24,6 +24,13 @@ Read `@angular/core` in package.json.
 | Signal Forms (`@angular/forms/signals`) | experimental: ask, else typed Reactive Forms | stable: prefer for new forms |
 | HTTP backend | XHR default (`withFetch()` opt-in) | fetch default; `withFetch()` deprecated; `withXhr()` only for upload progress, never in SSR |
 
+## Built-ins first (team policy: ask before any new runtime package)
+Angular already ships these; don't add a package for them:
+- HTTP: `HttpClient` (no axios). State: signals + store services (no NgRx unless installed). Forms: Reactive/Signal Forms (no form libs). Lazy UI: `@defer`. Images: `NgOptimizedImage`. Formatting: `DatePipe`, `CurrencyPipe`, `DecimalPipe`, `PercentPipe`. Streams: RxJS (`debounceTime`, ...).
+- Animations: `animate.enter` / `animate.leave` + CSS classes (stable since v20.2). `@angular/animations` is deprecated: not in new code.
+- `@angular/cdk`, Angular Material, other UI kits: only if already installed; ask before adding.
+- Platform APIs (Intl, `<dialog>`, `IntersectionObserver`, ...): tables in `typescript` and `frontend-core`.
+
 ## TypeScript specifics for Angular
 - `tsconfig.json` `angularCompilerOptions`: `strictTemplates: true`, `strictInjectionParameters: true`, `strictInputAccessModifiers: true`, `extendedDiagnostics` errors on. Never turn these off.
 - Typed everything: `input.required<Order>()`, `output<OrderId>()`, `signal<Load<Order[]>>(...)`, typed Reactive/Signal forms (no `UntypedFormGroup`).
@@ -131,4 +138,4 @@ export class Skeleton {
 - Query by role/text (Angular Testing Library if installed).
 
 ## Do not
-Code for Angular < v21 before the user decides on the upgrade · experimental/developer-preview APIs without asking (incl. resources and Signal Forms on v21) · `NgModule` for new code · `standalone: true` · `@Input/@Output` decorators · `*ngIf/*ngFor` · `CommonModule` · `ngClass/ngStyle` · spinners (use skeletons / disabled + label) · reading `value()` without `hasValue()` · `effect` to sync signals · `signal.mutate` · manual `subscribe` without `takeUntilDestroyed` · `withFetch()` on v22 · `withXhr()` in SSR · `any` / `$any()` in templates · disabling `strictTemplates` · `bypassSecurityTrust*` on user data.
+Code for Angular < v21 before the user decides on the upgrade · new runtime packages without asking (incl. CDK/Material) · `@angular/animations` in new code · experimental/developer-preview APIs without asking (incl. resources and Signal Forms on v21) · `NgModule` for new code · `standalone: true` · `@Input/@Output` decorators · `*ngIf/*ngFor` · `CommonModule` · `ngClass/ngStyle` · spinners (use skeletons / disabled + label) · reading `value()` without `hasValue()` · `effect` to sync signals · `signal.mutate` · manual `subscribe` without `takeUntilDestroyed` · `withFetch()` on v22 · `withXhr()` in SSR · `any` / `$any()` in templates · disabling `strictTemplates` · `bypassSecurityTrust*` on user data.
