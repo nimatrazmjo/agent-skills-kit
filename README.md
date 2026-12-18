@@ -41,6 +41,12 @@ Why a language layer: Angular, React and NestJS share the same TypeScript rules,
 - Runtimes exact (`.nvmrc`, `.python-version`) and equal to the image tags.
 - Renovate PRs keep it all current: runtimes grouped, other minor/patch grouped, never automerged.
 
+### Framework versions and UI states
+- Stable APIs only (all stacks, `AGENTS.md`): newest stable API of the installed version; experimental/preview/beta/canary only after asking; no migration of working code unless asked.
+- Angular: supported versions only (v21 LTS, v22). Older: the agent stops and proposes `ng update`. Skill `angular` has a v21/v22 table (e.g. resources and Signal Forms: experimental on v21, stable on v22).
+- React: stable APIs per version (19.0 Actions, 19.2 `<Activity>`/`useEffectEvent`, 19.3 `<ViewTransition>`); Server vs Client Components decision table in skill `react`.
+- Loading UI: skeleton everywhere, never a spinner (skill `frontend-core`). Refresh keeps data + `aria-busy`; submit = disabled button + "Saving…"; uploads = `<progress>`.
+
 Orchestrator order: contract -> backend -> frontend -> devops -> review.
 Safety: agents never apply/upgrade/delete/sync/push against real environments without explicit user approval. Read-only commands such as plan, lint and diff are allowed.
 
@@ -88,7 +94,9 @@ Requires Python 3.12+ (stdlib only). `sync.sh` is a wrapper for `sync.py`.
 ## Sources (checked 2026-12)
 - Rule formats: [Copilot path instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions-in-your-ide/add-repository-instructions-in-your-ide), [Antigravity rules](https://antigravity.google/docs/rules), [Codex AGENTS.md](https://developers.openai.com/codex/guides/agents-md), Claude Code `.claude/rules` (Claude Code memory docs)
 - Skill paths: [Copilot](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills), [VS Code](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference), [Codex](https://developers.openai.com/codex/skills), [Antigravity skills](https://antigravity.google/docs/skills), [Antigravity rules](https://antigravity.google/docs/rules)
-- Angular: angular/angular `packages/core/resources/best-practices.md`
+- Angular: angular/angular `packages/core/resources/best-practices.md`; API stability from the `@publicApi`/`@developerPreview`/`@experimental` tags in the published 21.2.28 and 22.3.4 packages; [releases](https://angular.dev/reference/releases), [resource](https://angular.dev/guide/signals/resource), [defer](https://angular.dev/guide/templates/defer), [Signal Forms submit](https://angular.dev/guide/forms/signals/form-submission)
+- React / Next.js: [React 19](https://react.dev/blog/2024/12/05/react-19), [19.2](https://react.dev/blog/2025/10/01/react-19-2), [19.3](https://react.dev/blog/2026/09/09/react-19-3), [use client / serializable props](https://react.dev/reference/rsc/use-client), [Next.js server and client components](https://nextjs.org/docs/app/getting-started/server-and-client-components), [Server Actions security](https://nextjs.org/docs/app/guides/server-actions), [loading.js](https://nextjs.org/docs/app/api-reference/file-conventions/loading)
+- Loading-state a11y: MDN [aria-busy](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-busy), [prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion)
 - typescript-eslint typed linting: [docs](https://typescript-eslint.io/getting-started/typed-linting)
 - NestJS + Vitest/SWC: [recipe](https://docs.nestjs.com/recipes/swc)
 - pnpm in Docker: [pnpm.io/docker](https://pnpm.io/docker)

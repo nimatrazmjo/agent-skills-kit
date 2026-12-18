@@ -13,7 +13,7 @@ Review the diff, not the whole codebase. Report findings ranked by severity: **b
 3. **Security**: input validated at boundary; authz checked on every endpoint (not only authn); no secrets; no SQL/template injection; no `innerHTML`/`dangerouslySetInnerHTML`/`bypassSecurityTrust*` with user data; CORS not `*` with credentials.
 4. **Data**: N+1 queries; missing transaction for multi-write; missing migration; missing index for new filter.
 5. **Types**: no `any`/unsafe `as`/`!` (TS), no untyped defs/`Any`/bare `type: ignore` (Python); boundaries validated (Zod / Pydantic / serializers / class-validator); no loosened tsconfig, mypy, ESLint or ruff config.
-6. **Stack conventions**: apply the matching stack skill's "Do not" list (angular / react / nestjs / fastapi / django / docker / kubernetes / helm / terraform / opentofu / ansible / CI / argocd / cloud).
+6. **Stack conventions**: new code uses only APIs stable in the installed version (preview/experimental/canary needs the user's OK); FE loading UI is a skeleton (no spinners), submits disable the button; apply the matching stack skill's "Do not" list (angular / react / nestjs / fastapi / django / docker / kubernetes / helm / terraform / opentofu / ansible / CI / argocd / cloud).
 7. **Infra**: plan destroys/replacements explained; secrets not in IaC/manifests/pipelines; least privilege; versions pinned per skill `renovate` (exact image tags, semver own images, no `latest`); rollback path (see `devops-core`, `devsecops`).
 8. **Tests**: new behaviour covered; tests assert behaviour, not implementation.
 9. **Structure**: files in the right folder per `references/structure.md`; no cross-feature/cross-module deep imports; boundary lint (eslint-plugin-boundaries / import-linter) passes.

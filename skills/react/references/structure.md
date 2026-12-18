@@ -15,7 +15,7 @@ apps/web/ (or repo root)
         api/                        # query keys, query/mutation hooks, fetchers with Zod parsing
           orders-api.ts  use-orders.ts  order.schema.ts
         components/                 # feature-only components (presentational + containers)
-          order-list.tsx  order-row.tsx
+          order-list.tsx  order-row.tsx  order-list-skeleton.tsx   # skeleton matches the list layout
         hooks/                      # feature-only hooks (non-data)
         routes/                     # page components for this feature
           orders-page.tsx  order-detail-page.tsx
@@ -24,7 +24,7 @@ apps/web/ (or repo root)
         index.ts                    # public API of the feature (pages/routes only)
       customers/ ...
     components/                     # shared presentational UI (design-system level), no feature imports
-      ui/  layout/  form/
+      ui/  layout/  form/           # ui/skeleton.tsx = shared loading primitive
     hooks/                          # shared generic hooks
     lib/                            # configured libraries: api client, query client, i18n
     config/                         # typed env (Zod), constants
@@ -52,4 +52,4 @@ src/
   features/<feature>/{components,server,actions,api}/   # server/ = server-only data access ('server-only')
   components/ lib/ ...
 ```
-Keep `app/` thin; logic lives in `features/`. Server Actions in `features/<f>/actions/` with Zod parsing.
+Keep `app/` thin; logic lives in `features/`. Server Actions in `features/<f>/actions/` with Zod parsing. `loading.tsx` only renders the feature skeleton (`<OrderListSkeleton />`).

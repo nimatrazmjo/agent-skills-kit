@@ -12,7 +12,7 @@ Folder layout (modular; hexagonal for complex modules; tests in `test/`): read `
 Check package.json: `@nestjs/core` version, ORM (`@prisma/client`, `typeorm`, `@mikro-orm/*`, `mongoose`), `@nestjs/swagger`, `@nestjs/config`. Follow what exists.
 
 ## TypeScript specifics for Nest
-- tsconfig keeps strict+ and adds what Nest needs: `experimentalDecorators: true`, `emitDecoratorMetadata: true`. (`verbatimModuleSyntax` can conflict with decorator metadata/CommonJS setups — if the project is CommonJS, keep `isolatedModules` and drop `verbatimModuleSyntax` with a comment.)
+- tsconfig keeps strict+ and adds what Nest needs: `experimentalDecorators: true`, `emitDecoratorMetadata: true` (required by Nest's docs; not an experimental API in the sense of the stable-only rule). (`verbatimModuleSyntax` can conflict with decorator metadata/CommonJS setups — if the project is CommonJS, keep `isolatedModules` and drop `verbatimModuleSyntax` with a comment.)
 - DTO properties use definite assignment (`name!: string`) — the only allowed `!`; class-validator enforces it at runtime.
 - Request validation: **class-validator DTOs** (Nest default). Zod is used for env/config validation and for parsing external API payloads.
 - Typed config: `ConfigModule.forRoot({ validate: (cfg) => Env.parse(cfg) })` with a Zod `Env` schema; inject `ConfigService<Env, true>` and read with `get('PORT', { infer: true })`.

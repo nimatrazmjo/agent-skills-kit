@@ -1,6 +1,6 @@
 # Angular folder structure (feature-based)
 
-Follows the Angular style guide: organize by feature area, hyphenated file names that match the class (`user-profile.ts` for `UserProfile`, v20+ style without `.component` suffix — keep the existing suffix convention in older projects, don't mix).
+Follows the Angular style guide: organize by feature area, hyphenated file names that match the class (`user-profile.ts` for `UserProfile`, v20+ style without `.component` suffix — keep the existing suffix convention in projects that already use it, don't mix).
 
 ```
 apps/web/ (or repo root)
@@ -17,7 +17,7 @@ apps/web/ (or repo root)
         layout/      shell.ts  header.ts  nav.ts
         error-handling/
       shared/                       # reusable, feature-agnostic; no data services, no feature imports
-        ui/          button/  dialog/  data-table/   (presentational only)
+        ui/          button/  dialog/  data-table/  skeleton/   (presentational only; skeleton = shared loading primitive)
         directives/  pipes/  utils/  (pure functions, one concern per file)
         models/      (truly shared types only)
       features/
@@ -26,7 +26,7 @@ apps/web/ (or repo root)
           pages/                    # routed, smart: inject stores/services
             order-list-page.ts  order-detail-page.ts
           ui/                       # presentational: input()/output() only
-            order-row.ts  order-status-badge.ts
+            order-row.ts  order-status-badge.ts  order-list-skeleton.ts   # skeleton matches the list layout
           data/                     # state + API for this feature
             orders-api.ts           # HttpClient + Zod parsing
             orders-store.ts         # signals store (providedIn: 'root' or route-level providers)

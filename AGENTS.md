@@ -9,7 +9,7 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 - Before writing code: load the language skill (`typescript` for Angular/React/NestJS, `python` for FastAPI/Django) AND the framework skill (`angular`, `react`, `nestjs`, `fastapi`, `django`).
 - Type safety is mandatory: TypeScript strict+ with no `any`; Python fully typed under `mypy --strict`. Never weaken type/lint config to make code pass.
 - Before infra/pipeline work: use `devops-core` + the tool skill (`docker`, `docker-compose`, `kubernetes`, `helm`, `terraform`, `opentofu`, `ansible`, `github-actions`, `gitlab-ci`, `azure-pipelines`, `argocd`, `aws`, `azure`, `gcp`, `observability`, `devsecops`, `renovate`).
-- Check installed versions (package.json / pyproject.toml / uv.lock) before using version-specific APIs.
+- Check installed versions (package.json / pyproject.toml / uv.lock) first. Use the newest **stable** API of that version (stable = the framework's own docs/typings say so). Experimental, developer-preview, beta, canary, `unstable_`/`experimental_` APIs and config flags: only after asking. Never migrate existing code to newer APIs unless asked.
 - Package managers: pnpm (Node), uv (Python).
 - New files/folders: follow skill `project-structure` and the stack's `references/structure.md`. Ask before creating a new top-level folder.
 - Small diffs. No unrelated refactors. No new dependency without saying why.
