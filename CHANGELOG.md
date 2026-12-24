@@ -1,0 +1,33 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/). Installed projects record the kit version in `.agents/agent-skills-kit.json`.
+
+## [0.4.0] - 2026-12-19
+
+### Added
+- Guardrails for all four tools: `guard.py` (deny force push, `--no-verify`, `rm -rf /`, `curl | sh`; ask before infra changes, cloud CLI writes, new frontend runtime packages) and `check.py` (lint/format the edited file, report back to the agent). Installed as Claude Code, Copilot, Codex and Antigravity hooks, plus Claude permission rules and Codex prompt rules. `--no-hooks` to skip.
+- Per-agent tool limits (reviewer cannot edit in Claude Code, Copilot, Antigravity); Antigravity subagents and Codex custom agents.
+- Skills: `dev-workflow`, `debugging`, `testing`, `database`.
+- Node and Python "standard library before packages" tables; TypeScript version guidance (TS 7 vs framework peer ranges).
+- Orchestrator plan file (`.agents/plans/`), approval gate before phases, delegates must show command output.
+- Kit CI: pytest (guard, check, sync end to end, freshness, evals), code-example checker (tsc, ngc, typescript-eslint, ruff, mypy), skill linter, actionlint, zizmor, lychee; Renovate config.
+- Weekly freshness check against endoflife.date, npm, PyPI, GitHub (`scripts/facts.json`).
+- Behaviour evals (`scripts/run_evals.py`, `evals/`) for Claude Code and Codex.
+- Install manifest `.agents/agent-skills-kit.json` with kit version and stacks.
+
+### Changed
+- React: 19+ only (older: stop and propose the upgrade). Page, filter and sort changes show the skeleton.
+- `code-review`: review process (intent, risk first, run the tests, verify findings).
+
+### Fixed
+- `typescript` skill used deprecated `z.string().url()` (Zod 4: `z.url()`); `django` example failed `mypy --strict` (`dict` without type arguments). Both found by the new example checker.
+- Stale example pins: `redis:7.4.1` -> `7.4.12`, `pnpm@12.29.0` -> `12.30.1`.
+
+## Earlier
+- `feat(deps)`: prefer built-ins over new packages.
+- `feat(frontend)`: skeleton loading, RSC guide, stable-API policy; `fix(sync)`: idempotent root AGENTS.md block.
+- `feat(devops)`: exact version pinning and Renovate skill.
+- `feat(structure)`: folder layout references and `project-structure`.
+- `feat(rules)`: path-scoped rules for all agents.
+- `feat(skills)`: TypeScript and Python language layer.
+- Initial multi-agent skills kit with orchestrator.

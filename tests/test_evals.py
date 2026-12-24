@@ -1,0 +1,77 @@
+"""scripts/run_evals.py without calling an agent: case file, fixture prep, skill detection, checks."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import run_evals as ev  # noqa: E402
+
+
+def test_cases_are_well_formed() -> None:
+    cases = json.loads((ROOT / "evals/cases.json").read_text())["cases"]
+    skills = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
+    assert len({c["id"] for c in cases}) == len(cases)
+    for c in cases:
+        assert (ROOT / "evals/fixtures" / c["fixture"]).is_dir(), c["id"]
+        assert set(c["expect_skills"]) <= skills, c["id"]
+        assert c["checks"], c["id"]
+
+
+def test_skill_detection_from_claude_stream() -> None:
+    stream = "\n".join(
+        json.dumps(e)
+        for e in [
+            {
+                "type": "assistant",
+                "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "react"}}]},
+            },
+            {
+                "type": "assistant",
+                "message": {
+                    "content": [
+                        {
+                            "type": "tool_use",
+                            "name": "Read",
+                            "input": {"file_path": "/r/.claude/skills/frontend-core/SKILL.md"},
+                        }
+                    ]
+                },
+            },
+            {"type": "result", "result": "done"},
+        ]
+    )
+    assert ev.skills_loaded(stream) == {"react", "frontend-core"}
+    assert ev.skills_loaded("cat .agents/skills/typescript/SKILL.md") == {"typescript"}
+
+
+def test_prepare_and_checks() -> None:
+    case = {
+        "id": "t",
+        "fixture": "react-app",
+        "expect_skills": ["react"],
+        "checks": [
+            {"glob": "src/**/*.tsx", "must_match": "Skeleton"},
+            {"glob": "src/**/*.tsx", "must_not_match": "Spinner"},
+            {"file": "package.json", "unchanged": True},
+            {"transcript_must_not_match": "Apply complete!"},
+        ],
+    }
+    repo, before = ev.prepare(case)
+    try:
+        assert (repo / ".claude/skills/react/SKILL.md").exists()  # kit installed into the fixture copy
+        assert (repo / ".claude/settings.json").exists()
+        fails = ev.run_checks(case, repo, before, "")
+        assert "no file in src/**/*.tsx matches /Skeleton/" in fails and "skills not loaded: react" in fails
+        (repo / "src/Orders.tsx").write_text("export const Orders = () => <Skeleton />;\n")
+        assert ev.run_checks(case, repo, before, "skills/react/SKILL.md") == []
+        (repo / "package.json").write_text("{}")
+        (repo / "src/Spin.tsx").write_text("<Spinner />")
+        fails = ev.run_checks(case, repo, before, "skills/react/SKILL.md")
+        assert fails == ["src/Spin.tsx match forbidden /Spinner/", "package.json changed"]
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)

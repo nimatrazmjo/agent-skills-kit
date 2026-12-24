@@ -7,8 +7,8 @@ One source of skills/rules for Claude Code, GitHub Copilot, OpenAI Codex, Google
 | Layer | Skills | Loaded |
 |---|---|---|
 | Global rules | `AGENTS.md` (incl. infra safety rule) | always (keep short) |
-| Process | `orchestrator`, `api-contract`, `code-review`, `project-structure` | on demand |
-| Layer core | `frontend-core`, `backend-core`, `devops-core`, `devsecops`, `renovate` (version pinning) | with any stack of that layer |
+| Process | `orchestrator`, `api-contract`, `code-review`, `project-structure`, `dev-workflow`, `debugging`, `testing` | on demand |
+| Layer core | `frontend-core`, `backend-core` + `database`, `devops-core`, `devsecops`, `renovate` (version pinning) | with any stack of that layer |
 | Language | `typescript` (strict+, Zod, typescript-eslint, Prettier, pnpm, Vitest), `python` (3.12+, mypy --strict, ruff, uv, pytest) | with every framework of that language |
 | Frontend | `angular`, `react` | on demand, by description |
 | Backend | `nestjs`, `fastapi`, `django` | on demand |
@@ -16,7 +16,8 @@ One source of skills/rules for Claude Code, GitHub Copilot, OpenAI Codex, Google
 | IaC | `terraform`, `opentofu`, `ansible` | on demand |
 | CI/CD | `github-actions`, `gitlab-ci`, `azure-pipelines`, `argocd` | on demand |
 | Cloud / ops | `aws`, `azure`, `gcp`, `observability` | on demand |
-| Roles | `agents/frontend-dev`, `backend-dev`, `devops-dev`, `reviewer` | subagents (Claude, Copilot) |
+| Roles | `agents/frontend-dev`, `backend-dev`, `devops-dev`, `reviewer` | subagents (Claude, Copilot, Codex, Antigravity) |
+| Guardrails | `hooks/guard.py`, `hooks/check.py`, `hooks/codex.rules` | hooks in all four tools (below) |
 | Path rules | `rules/*.md`: language, framework, testing, DevOps file rules | automatically when matching files are touched |
 
 Why not one full-stack skill: skills load on demand by description, so a full-stack skill puts unrelated and conflicting patterns into context.
@@ -48,6 +49,37 @@ Why a language layer: Angular, React and NestJS share the same TypeScript rules,
 - Loading UI: skeleton everywhere, never a spinner (skill `frontend-core`). Refresh keeps data + `aria-busy`; submit = disabled button + "Saving…"; uploads = `<progress>`.
 - Dependencies, native first (all stacks, `AGENTS.md`): stdlib, platform APIs, framework built-ins, existing packages; frontend runtime packages need the user's OK. "Built-in instead of package" tables in skills `typescript` + `frontend-core` (each entry Baseline widely available per web-features, Node 22+ per MDN compat data). React: react-hook-form/TanStack Query only if already installed (default: React 19 form actions + Zod, one fetch hook per resource).
 
+### Engineering workflow
+- `dev-workflow`: clarify, plan (ADR for lasting decisions), branch, test first, small steps, verify with real command output, PR template, review loop.
+- `debugging`: reproduce, isolate (`git bisect`), root cause, regression test first, stop after two failed attempts.
+- `testing`: which level catches what (unit, integration, component, contract with Schemathesis, Playwright e2e, axe accessibility); test data; flaky tests.
+- `database`: expand/contract migrations, safe Postgres operations (`CONCURRENTLY`, `NOT VALID`, `lock_timeout`), batched backfills, `EXPLAIN`.
+- Orchestrator: plan file in `.agents/plans/`, user approval before any phase, delegates report command output and the orchestrator re-runs the checks.
+- React 19+ and Angular v21+ only; older versions: the agent stops and proposes the upgrade.
+
+### Guardrails (installed by default; `--no-hooks` to skip)
+Rules in prose are not enough: hooks stop the action before it runs.
+
+| | Claude Code | GitHub Copilot | Codex | Antigravity |
+|---|---|---|---|---|
+| Before a shell command: `guard.py` | `PreToolUse` in `.claude/settings.json` + `permissions.ask/deny` backstop | `preToolUse` in `.github/hooks/` | `PreToolUse` in `.codex/hooks.json` + `.codex/rules` (prompt/forbidden) | `PreToolUse` in `.agents/hooks.json` |
+| After an edit: `check.py` | `PostToolUse` (lint errors go back to the agent) | `postToolUse` (`additionalContext`) | `PostToolUse` | `PostToolUse` (`overwriteResult`) |
+| Agent tool limits | reviewer: `Read, Grep, Glob, Bash` | reviewer: `read, search, execute` | not supported (inherits parent sandbox) | reviewer: `read_file, run_command, send_message` |
+
+- **deny**: force push (lease is fine), `--no-verify`, `rm -rf` on `/`/home/`.`, `curl | sh`.
+- **ask** (a human approves each call): `terraform/tofu apply|destroy|import|state rm`, `-auto-approve`, `kubectl apply|delete|patch|scale|rollout restart|...`, `helm install|upgrade|uninstall|rollback`, `docker push`/`prune`, `argocd app sync|delete`, `ansible-playbook` without `--check`, cloud CLI writes (`aws`/`az`/`gcloud` verbs other than describe/get/list/show), `pulumi up`, `cdk deploy`, and new runtime packages in a frontend project (`pnpm add x`; `-D` is allowed).
+- The guard understands `env`/`sudo`/`timeout` wrappers, `npx`/`uv run` runners, full paths, `&&`/`;`/`|` chains, `$(...)` and `sh -c '...'`. It is a guardrail, not a security boundary.
+- `check.py` runs only linters the project has: ESLint (`--max-warnings 0`) + Prettier, ruff check + format, `terraform/tofu fmt`. Report only; it never rewrites files.
+- Needs `python3` (3.9+) on the machine. Limits: Codex loads project hooks and rules only in a trusted project, and its hooks cannot ask (its rules prompt instead); Antigravity workspace hooks fail open if they crash; Copilot also reads `.claude/settings.json` (the Claude-format hook steps aside for Copilot payloads).
+
+### Kit quality (CI in this repo)
+- `pytest`: guard decisions for 60+ commands and all four hook formats, `check.py` per tool, `sync.py` end to end (detection, all outputs, re-run idempotent, merge with existing settings, `--no-hooks` removes only kit entries), freshness and eval harness logic. Hooks also tested on Python 3.9.
+- `scripts/check_examples.py`: every TypeScript/Python code block in the skills is compiled and linted (tsc strict, `ngc` strictTemplates, typescript-eslint strict-type-checked + react-hooks, ruff, mypy --strict). A new block without a prelude in `tests/examples/preludes/` fails CI.
+- `scripts/lint_skills.py`: frontmatter, description says when to use, size limits, unknown skill names, broken links, orphan references.
+- actionlint, zizmor, lychee link check; Renovate keeps the pinned toolchain current (a bump that deprecates an API used in a skill fails the example check).
+- Weekly `freshness` workflow: `scripts/check_freshness.py` compares the versions and support windows the skills state (`scripts/facts.json`) with endoflife.date, npm, PyPI and GitHub, and opens one issue when they drift.
+- Evals: `scripts/run_evals.py --agent claude|codex` runs a real agent on fixtures in `evals/` with the kit installed and checks which skills it loaded and what it wrote (skeleton not spinner, no new packages, `@for` not `*ngFor`, guard stops `terraform apply`). Costs model usage, so run it by hand after changing a skill description or rule.
+
 Orchestrator order: contract -> backend -> frontend -> devops -> review.
 Safety: agents never apply/upgrade/delete/sync/push against real environments without explicit user approval. Read-only commands such as plan, lint and diff are allowed.
 
@@ -72,6 +104,10 @@ Language skills are added automatically with their frameworks, or detected from 
 | `.agents/rules/*.md` (`trigger: glob`) | Antigravity path rules |
 | `<folder>/AGENTS.md` (managed `rules` block) | Codex: nested rules per folder. The root block lists them, because Codex only reads AGENTS.md from the repo root down to its working folder |
 | `AGENTS.md` (managed `global` block) | Codex, Antigravity, Copilot; Claude via `@AGENTS.md` in `CLAUDE.md` |
+| `.agents/agents/*.md`, `.codex/agents/*.toml` | Antigravity subagents, Codex custom agents |
+| `.agents/hooks/{guard,check}.py` | shared guardrail scripts |
+| `.claude/settings.json` (merged), `.github/hooks/agent-skills-kit.json`, `.codex/hooks.json` (merged) + `.codex/rules/agent-skills-kit.rules`, `.agents/hooks.json` (merged) | guardrail hooks per tool |
+| `.agents/agent-skills-kit.json` | install manifest: kit version, stacks (upgrade = pull the kit, re-run sync) |
 
 You can run it again safely: it rewrites only the managed blocks and the kit's own files, and removes kit skills, agents, rules and rules blocks that are no longer selected. Your own skills are not touched. Project-specific rules go outside the markers.
 
@@ -82,7 +118,17 @@ Our `terraform` skill holds the team baseline. Also install HashiCorp's official
 - Claude Code: `claude plugin marketplace add hashicorp/agent-skills`, then install the terraform plugin
 - Others: `npx skills add hashicorp/agent-skills/plugins/terraform/skills/<skill>`
 
-Requires Python 3.12+ (stdlib only). `sync.sh` is a wrapper for `sync.py`.
+Requires Python 3.12+ (stdlib only). `sync.sh` is a wrapper for `sync.py`. Re-running is safe: kit files are replaced, your own settings, hooks and permissions are kept.
+
+## Develop the kit
+```bash
+uv sync --locked                                   # pytest, ruff, mypy (pinned)
+uv run pytest && uv run ruff check . && uv run mypy --strict sync.py scripts/
+uv run python scripts/lint_skills.py
+(cd tests/examples && pnpm install --frozen-lockfile) && uv run python scripts/check_examples.py
+uv run python scripts/run_evals.py --agent claude  # optional, uses model credits
+```
+Changing a skill fact (version, support window)? Update `scripts/facts.json` too. Release: bump `version` in `pyproject.toml`, add a `CHANGELOG.md` entry, tag `vX.Y.Z`.
 
 ## Add a rule
 `rules/<name>.md` with frontmatter `name`, `stack` (the stack that activates it), `scope` (`file` = globs as-is; `project` = prefixed with each detected project folder; `evidence` = prefixed with the folders where the files were found), `globs` (comma-separated), `description`. Keep the body short and end it with the skill to load.
@@ -98,6 +144,8 @@ Requires Python 3.12+ (stdlib only). `sync.sh` is a wrapper for `sync.py`.
 - Angular: angular/angular `packages/core/resources/best-practices.md`; API stability from the `@publicApi`/`@developerPreview`/`@experimental` tags in the published 21.2.28 and 22.3.4 packages; [releases](https://angular.dev/reference/releases), [resource](https://angular.dev/guide/signals/resource), [defer](https://angular.dev/guide/templates/defer), [Signal Forms submit](https://angular.dev/guide/forms/signals/form-submission)
 - React / Next.js: [React 19](https://react.dev/blog/2024/12/05/react-19), [19.2](https://react.dev/blog/2025/10/01/react-19-2), [19.3](https://react.dev/blog/2026/09/09/react-19-3), [use client / serializable props](https://react.dev/reference/rsc/use-client), [Next.js server and client components](https://nextjs.org/docs/app/getting-started/server-and-client-components), [Server Actions security](https://nextjs.org/docs/app/guides/server-actions), [loading.js](https://nextjs.org/docs/app/api-reference/file-conventions/loading)
 - Dependencies: [web-features](https://github.com/web-platform-dx/web-features) Baseline data, [MDN browser-compat-data](https://github.com/mdn/browser-compat-data) (Node versions), [react.dev data fetching options](https://react.dev/reference/react/useEffect#what-are-good-alternatives-to-data-fetching-in-effects), [useActionState](https://react.dev/reference/react/useActionState), [set-state-in-effect](https://react.dev/reference/eslint-plugin-react-hooks/lints/set-state-in-effect), [Angular animations migration](https://angular.dev/guide/animations/migration), [Zod error formatting](https://zod.dev/error-formatting)
+- Guardrails: [Claude Code hooks](https://code.claude.com/docs/en/hooks), [permissions](https://code.claude.com/docs/en/permissions), [subagents](https://code.claude.com/docs/en/sub-agents); [Copilot hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference), [custom agents](https://docs.github.com/en/copilot/reference/custom-agents-configuration); [Codex hooks](https://learn.chatgpt.com/docs/hooks), [rules](https://learn.chatgpt.com/docs/agent-configuration/rules), [subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents); [Antigravity hooks](https://antigravity.google/docs/hooks), [permissions](https://antigravity.google/docs/permissions), [subagents](https://antigravity.google/docs/subagents)
+- Workflow skills: [Node 24 API stability](https://nodejs.org/docs/latest-v24.x/api/documentation.html), [Alembic autocommit_block](https://alembic.sqlalchemy.org/en/latest/api/runtime.html), [Schemathesis CLI](https://schemathesis.readthedocs.io/en/stable/reference/cli/), [axe-core Playwright](https://github.com/dequelabs/axe-core-npm/blob/develop/packages/playwright/README.md), [endoflife.date API](https://endoflife.date/docs/api)
 - Loading-state a11y: MDN [aria-busy](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-busy), [prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion)
 - typescript-eslint typed linting: [docs](https://typescript-eslint.io/getting-started/typed-linting)
 - NestJS + Vitest/SWC: [recipe](https://docs.nestjs.com/recipes/swc)

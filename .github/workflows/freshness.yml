@@ -1,0 +1,44 @@
+name: freshness
+
+# Weekly: are the versions and support windows the skills state still current?
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare facts with upstream
+        id: check
+        run: |
+          set +e
+          python3 scripts/check_freshness.py > report.md
+          echo "drift=$?" >> "$GITHUB_OUTPUT"
+          cat report.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Open or update the freshness issue
+        if: steps.check.outputs.drift != '0'
+        run: |
+          title="Skill freshness report"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file report.md
+          else
+            gh issue create --title "$title" --body-file report.md
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
