@@ -1,0 +1,89 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: sync.py, hooks, scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked ruff check .
+      - run: uv run --locked mypy --strict sync.py scripts/
+      - run: uv run --locked mypy --strict --python-version 3.10 hooks/
+      - run: uv run --locked pytest
+      # hooks run with whatever python3 a project has (macOS ships 3.9)
+      - run: uv run --no-project --python 3.9 --with pytest==8.4.2 pytest -p no:cacheprovider tests/test_guard.py tests/test_check.py
+      - run: uv run --locked python scripts/lint_skills.py
+
+  examples:
+    name: skill code examples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: tests/examples/package.json
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: tests/examples/.nvmrc
+          cache: pnpm
+          cache-dependency-path: tests/examples/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: tests/examples
+      - run: uv run --locked python scripts/check_examples.py
+
+  workflows:
+    name: workflow lint and security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.14.0"
+      - run: uvx --from actionlint-py==1.7.12.25 actionlint
+      - run: uvx zizmor==1.33.1 --persona=regular .github/workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  links:
+    name: links in docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: lycheeverse/lychee-action@v2.9.0
+        with:
+          args: --no-progress --max-retries 3 --accept 200,429 README.md AGENTS.md 'skills/**/*.md' 'rules/*.md' 'agents/*.md'
+          fail: true

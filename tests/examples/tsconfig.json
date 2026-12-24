@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.base.json", "compilerOptions": { "jsx": "react-jsx", "rootDir": "src" }, "include": ["src/react*.tsx", "src/_common.tsx", "src/typescript*.ts", "src/testing*.ts"] }

@@ -1,12 +1,26 @@
 [project]
 name = "agent-skills-kit"
-version = "0.3.0"
+version = "0.4.0"
 description = "Installer for agent skills, rules and subagents"
 requires-python = ">=3.12"
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "ruff==0.17.8", "mypy==2.5.0"]
+# stubs/libraries the Python skill examples import (scripts/check_examples.py --py)
+examples = ["fastapi==0.168.3", "sqlalchemy==2.1.10", "django-stubs==6.1.3"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
 
 [tool.ruff]
 target-version = "py312"
 line-length = 120
+# preludes are partial files (their imports are used by the skill blocks): checked by scripts/check_examples.py
+extend-exclude = ["tests/examples"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF"]
@@ -15,3 +29,7 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
+
+[tool.ruff.per-file-target-version]
+# hooks run inside target projects with whatever python3 is there (macOS ships 3.9)
+"hooks/*.py" = "py39"
