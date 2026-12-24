@@ -14,6 +14,15 @@ Writes:
   .agents/rules/<rule>.md               Antigravity rules               (trigger: glob)
   <dir>/AGENTS.md managed rules block   Codex (nested AGENTS.md per folder)
   AGENTS.md managed global block, CLAUDE.md "@AGENTS.md" import
+  .agents/agents/<agent>.md             Antigravity subagents
+  .codex/agents/<agent>.toml            Codex custom agents
+Guardrails (skip with --no-hooks):
+  .agents/hooks/{guard,check}.py        pre-command guard + post-edit lint (shared by all tools)
+  .claude/settings.json                 Claude hooks + permissions (merged, other keys kept)
+  .github/hooks/agent-skills-kit.json   Copilot hooks
+  .codex/hooks.json, .codex/rules/agent-skills-kit.rules   Codex hooks (merged) + prompt rules
+  .agents/hooks.json                    Antigravity hooks (merged, key "agent-skills-kit")
+  .agents/agent-skills-kit.json         install manifest (kit version, stacks)
 Kit-owned skills/agents/rules no longer selected are removed; other files are not touched.
 Stdlib only.
 """
@@ -21,17 +30,29 @@ Stdlib only.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
 import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 SRC = Path(__file__).resolve().parent
 KIT = "agent-skills-kit"
+VERSION = tomllib.loads((SRC / "pyproject.toml").read_text())["project"]["version"]
 
-CORE_SKILLS = ["orchestrator", "api-contract", "code-review", "project-structure"]
+CORE_SKILLS = [
+    "orchestrator",
+    "api-contract",
+    "code-review",
+    "project-structure",
+    "dev-workflow",
+    "debugging",
+    "testing",
+]
 LANG_STACKS = ["typescript", "python"]
 FE_STACKS = ["angular", "react"]
 BE_STACKS = ["nestjs", "fastapi", "django"]
@@ -64,6 +85,7 @@ PRUNE_DIRS = {
     ".terraform",
     ".agents",
     ".claude",
+    ".codex",
     "dist",
     "build",
     ".next",
@@ -335,6 +357,213 @@ def set_block(io: IO, path: Path, tag: str, content: str | None, new_file_tail: 
         io.write(path, new)
 
 
+# ----------------------------------------------------------- guardrails ----
+
+HOOK_DIR = ".agents/hooks"
+OWN_HOOK = re.compile(r"\.agents/hooks/(guard|check)\.py")  # marks kit-installed hook commands
+GIT_ROOT = '"$(git rev-parse --show-toplevel)"'
+
+# Claude permission rules: a backstop if python3 is missing (a failing hook does not block).
+CLAUDE_PERMISSIONS = {
+    "deny": [
+        "Bash(git push --force *)",
+        "Bash(git push -f *)",
+        "Bash(git commit --no-verify *)",
+        "Bash(git push --no-verify *)",
+    ],
+    "ask": [
+        f"Bash({t} {v} *)"
+        for t, vs in {
+            "terraform": ["apply", "destroy", "import"],
+            "tofu": ["apply", "destroy", "import"],
+            "kubectl": ["apply", "create", "delete", "edit", "patch", "replace", "scale", "drain"],
+            "helm": ["install", "upgrade", "uninstall", "rollback"],
+            "docker": ["push"],
+            "argocd": ["app sync", "app delete"],
+        }.items()
+        for v in vs
+    ]
+    + ["Bash(ansible-playbook *)"],
+}
+
+# Tool limits per agent. Codex custom agents cannot be limited (they inherit the parent's sandbox).
+AGENT_TOOLS: dict[str, dict[str, str]] = {
+    "reviewer": {
+        "claude": "tools: Read, Grep, Glob, Bash",
+        "copilot": 'tools: ["read", "search", "execute"]',
+        "antigravity": "tools: [read_file, run_command, send_message]",
+    },
+}
+ANTIGRAVITY_DEV_TOOLS = "tools: [read_file, edit_file, write_file, run_command, send_message]"
+
+
+def hook_cmd(script: str, fmt: str, root: str) -> str:
+    return f"python3 {root}/{HOOK_DIR}/{script}.py --format {fmt}"
+
+
+def read_json(path: Path) -> dict[str, object]:
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except ValueError:
+        sys.exit(f"error: {path} is not valid JSON; fix it or remove it, then re-run")
+    return data if isinstance(data, dict) else {}
+
+
+def as_dict(x: object) -> dict[str, Any]:
+    return x if isinstance(x, dict) else {}
+
+
+def write_json(io: IO, path: Path, data: dict[str, object]) -> None:
+    if not data:
+        io.rm(path)
+        return
+    new = json.dumps(data, indent=2) + "\n"
+    if not path.exists() or path.read_text() != new:
+        io.write(path, new)
+
+
+def merge_event_hooks(hooks: dict[str, object], wanted: dict[str, list[dict[str, object]]]) -> dict[str, object]:
+    """Claude/Codex shape {Event: [{matcher, hooks: [...]}]}: drop kit groups, append the wanted ones."""
+    out: dict[str, object] = {}
+    for event, groups in hooks.items():
+        kept = [
+            g
+            for g in (groups if isinstance(groups, list) else [])
+            if not (isinstance(g, dict) and OWN_HOOK.search(json.dumps(g.get("hooks", []))))
+        ]
+        if kept:
+            out[event] = kept
+    for event, groups in wanted.items():
+        prior = out.get(event)
+        out[event] = [*(prior if isinstance(prior, list) else []), *groups]
+    return out
+
+
+def event_groups(fmt: str, root: str, pre: str, post: str) -> dict[str, list[dict[str, object]]]:
+    return {
+        "PreToolUse": [
+            {"matcher": pre, "hooks": [{"type": "command", "command": hook_cmd("guard", fmt, root), "timeout": 10}]}
+        ],
+        "PostToolUse": [
+            {"matcher": post, "hooks": [{"type": "command", "command": hook_cmd("check", fmt, root), "timeout": 120}]}
+        ],
+    }
+
+
+def install_guardrails(io: IO, dest: Path, on: bool, old_manifest: dict[str, object]) -> None:
+    for script in ("guard", "check"):
+        dst = dest / HOOK_DIR / f"{script}.py"
+        if on:
+            io.copy_file(SRC / "hooks" / f"{script}.py", dst)
+        else:
+            io.rm(dst)
+
+    # Claude Code: hooks + permissions merged into the shared project settings
+    path = dest / ".claude/settings.json"
+    cs = read_json(path)
+    wanted = event_groups("claude", '"$CLAUDE_PROJECT_DIR"', "Bash", "Edit|Write|MultiEdit") if on else {}
+    hooks = merge_event_hooks(as_dict(cs.get("hooks")), wanted)
+    if hooks:
+        cs["hooks"] = hooks
+    else:
+        cs.pop("hooks", None)
+    prev = old_manifest.get("claude_permissions") or {}
+    perms = as_dict(cs.get("permissions"))
+    for kind in ("deny", "ask"):
+        old = set(prev.get(kind, [])) if isinstance(prev, dict) else set()
+        rules = [r for r in perms.get(kind, []) if r not in old and r not in CLAUDE_PERMISSIONS[kind]]
+        rules += CLAUDE_PERMISSIONS[kind] if on else []
+        if rules:
+            perms[kind] = rules
+        else:
+            perms.pop(kind, None)
+    if perms:
+        cs["permissions"] = perms
+    else:
+        cs.pop("permissions", None)
+    write_json(io, path, cs)
+
+    # GitHub Copilot (CLI, cloud agent, VS Code): kit-owned file; cwd is the repo root
+    cp: dict[str, object] = {}
+    if on:
+        cp = {
+            "version": 1,
+            "hooks": {
+                event: [
+                    {
+                        "type": "command",
+                        "bash": hook_cmd(script, "copilot", "."),
+                        "powershell": hook_cmd(script, "copilot", ".").replace("python3", "python"),
+                        "cwd": ".",
+                        "timeoutSec": timeout,
+                    }
+                ]
+                for event, script, timeout in (("preToolUse", "guard", 10), ("postToolUse", "check", 120))
+            },
+        }
+    write_json(io, dest / ".github/hooks/agent-skills-kit.json", cp)
+
+    # Codex: hooks.json merged (trusted projects only) + prompt/forbidden rules
+    path = dest / ".codex/hooks.json"
+    cx = read_json(path)
+    hooks = merge_event_hooks(
+        as_dict(cx.get("hooks")), event_groups("codex", GIT_ROOT, "Bash", "Edit|Write") if on else {}
+    )
+    if hooks:
+        cx["hooks"] = hooks
+    else:
+        cx.pop("hooks", None)
+    write_json(io, path, cx)
+    rules_file = dest / ".codex/rules/agent-skills-kit.rules"
+    if on:
+        io.copy_file(SRC / "hooks/codex.rules", rules_file)
+    else:
+        io.rm(rules_file)
+
+    # Antigravity: named entry in the workspace hooks.json (user/workspace hooks fail open)
+    path = dest / ".agents/hooks.json"
+    ag = read_json(path)
+    ag.pop(KIT, None)
+    if on:
+        ag[KIT] = event_groups("antigravity", GIT_ROOT, "run_command", "write_file|edit_file")
+    write_json(io, path, ag)
+
+
+def agent_variants(src: Path) -> dict[str, tuple[Path, str]]:
+    """Per-tool agent files from one source agent (frontmatter: name, description; body: prompt)."""
+    n = src.stem
+    raw = src.read_text()
+    m = re.match(r"^---\n(.*?)\n---\n(.*)$", raw, re.S)
+    if not m:
+        sys.exit(f"error: {src} has no frontmatter")
+    front, body = m.group(1), m.group(2).lstrip("\n")
+    meta = dict(line.split(": ", 1) for line in front.splitlines() if ": " in line)
+    tools = AGENT_TOOLS.get(n, {})
+
+    def md(*extra: str) -> str:
+        lines = [front, *[e for e in extra if e]]
+        return "---\n" + "\n".join(lines) + "\n---\n\n" + body
+
+    if "'''" in body:
+        sys.exit(f"error: {src} body contains triple quotes (breaks the Codex TOML)")
+    toml = (
+        f"name = {json.dumps(meta['name'])}\n"
+        f"description = {json.dumps(meta['description'])}\n"
+        f"developer_instructions = '''\n{body.rstrip()}\n'''\n"
+    )
+    return {
+        "claude": (Path(".claude/agents") / f"{n}.md", md(tools.get("claude", ""))),
+        "copilot": (Path(".github/agents") / f"{n}.agent.md", md(tools.get("copilot", ""))),
+        "antigravity": (
+            Path(".agents/agents") / f"{n}.md",
+            md("subagent: true", tools.get("antigravity", ANTIGRAVITY_DEV_TOOLS)),
+        ),
+        "codex": (Path(".codex/agents") / f"{n}.toml", toml),
+    }
+
+
 # ----------------------------------------------------------------- main ----
 
 
@@ -345,6 +574,7 @@ def main() -> None:
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--link", action="store_true", help="symlink instead of copy (local use only)")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--no-hooks", action="store_true", help="do not install guardrail hooks (removes kit hooks)")
     a = ap.parse_args()
 
     dest = Path(a.dest).resolve()
@@ -376,7 +606,7 @@ def main() -> None:
     skills = CORE_SKILLS + [s for s in ALL_STACKS if s in st]
     skills += (
         (["frontend-core"] if has_fe else [])
-        + (["backend-core"] if has_be else [])
+        + (["backend-core", "database"] if has_be else [])
         + (["devops-core", "devsecops", "renovate"] if has_ops else [])
     )
 
@@ -397,12 +627,32 @@ def main() -> None:
     want_agent = {"frontend-dev": has_fe, "backend-dev": has_be, "devops-dev": has_ops}
     for agent_file in sorted((SRC / "agents").glob("*.md")):
         n = agent_file.stem
-        for dst in (dest / ".claude/agents" / f"{n}.md", dest / ".github/agents" / f"{n}.agent.md"):
+        for rel, content in agent_variants(agent_file).values():
+            dst = dest / rel
             if want_agent.get(n, True):
-                io.copy_file(agent_file, dst)
+                if dst.is_symlink() or not dst.exists() or dst.read_text() != content:
+                    io.rm(dst)
+                    io.write(dst, content)
             elif dst.exists() or dst.is_symlink():
                 io.rm(dst)
-                removed.append(str(dst.relative_to(dest)))
+                removed.append(str(rel))
+
+    # guardrails: hooks for all four tools + install manifest
+    manifest_path = dest / ".agents" / f"{KIT}.json"
+    old_manifest = read_json(manifest_path)
+    install_guardrails(io, dest, not a.no_hooks, old_manifest)
+    write_json(
+        io,
+        manifest_path,
+        {
+            "kit": KIT,
+            "version": VERSION,
+            "stacks": sorted(st),
+            "hooks": not a.no_hooks,
+            "claude_permissions": CLAUDE_PERMISSIONS if not a.no_hooks else {},
+        },
+    )
+    print(f"guardrails: {'off' if a.no_hooks else 'claude copilot codex antigravity'} (kit {VERSION})")
 
     # rules
     rules = load_rules()

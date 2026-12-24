@@ -1,0 +1,99 @@
+# agent-skills-kit: Codex command rules (installed as .codex/rules/agent-skills-kit.rules).
+# Loaded only when the project .codex/ layer is trusted. Rules are experimental in Codex.
+# Codex hooks cannot "ask", so changes to real environments and new JS packages prompt here.
+# Check: codex execpolicy check --pretty --rules .codex/rules/agent-skills-kit.rules -- terraform apply
+
+prefix_rule(
+    pattern = ["git", "push", ["--force", "-f"]],
+    decision = "forbidden",
+    justification = "Force push rewrites shared history. Use --force-with-lease on your own branch.",
+    match = ["git push --force origin feat/x", "git push -f"],
+    not_match = ["git push --force-with-lease origin feat/x", "git push origin main"],
+)
+
+prefix_rule(
+    pattern = ["git", ["commit", "push"], "--no-verify"],
+    decision = "forbidden",
+    justification = "--no-verify skips git hooks. Fix the failing check instead.",
+    match = ["git commit --no-verify -m wip"],
+    not_match = ["git commit -m wip"],
+)
+
+prefix_rule(
+    pattern = [["terraform", "tofu", "terragrunt"], ["apply", "destroy", "import", "taint", "untaint", "force-unlock"]],
+    decision = "prompt",
+    justification = "Changes real infrastructure. Show the plan and the target first.",
+    match = ["terraform apply tfplan", "tofu destroy"],
+    not_match = ["terraform plan -out tfplan", "tofu validate"],
+)
+
+prefix_rule(
+    pattern = [["terraform", "tofu"], "state", ["rm", "mv", "push", "replace-provider"]],
+    decision = "prompt",
+    justification = "Edits shared state.",
+    match = ["terraform state rm aws_instance.web"],
+    not_match = ["terraform state list"],
+)
+
+prefix_rule(
+    pattern = ["kubectl", ["apply", "create", "delete", "edit", "patch", "replace", "scale", "drain", "cordon", "uncordon", "taint", "label", "annotate", "set", "autoscale", "expose", "run"]],
+    decision = "prompt",
+    justification = "Changes a cluster. Print kubectl config current-context first.",
+    match = ["kubectl apply -f deploy.yaml", "kubectl delete pod web-1"],
+    not_match = ["kubectl get pods", "kubectl diff -f deploy.yaml"],
+)
+
+prefix_rule(
+    pattern = ["kubectl", "rollout", ["restart", "undo", "pause", "resume"]],
+    decision = "prompt",
+    justification = "Changes a cluster.",
+    match = ["kubectl rollout restart deploy/web"],
+    not_match = ["kubectl rollout status deploy/web"],
+)
+
+prefix_rule(
+    pattern = ["helm", ["install", "upgrade", "uninstall", "delete", "rollback", "push"]],
+    decision = "prompt",
+    justification = "Changes a cluster or registry. Run helm diff or helm template first.",
+    match = ["helm upgrade --install web ./chart"],
+    not_match = ["helm template web ./chart", "helm lint ./chart"],
+)
+
+prefix_rule(
+    pattern = [["docker", "podman"], "push"],
+    decision = "prompt",
+    justification = "Pushes an image. Own image tags are pushed once (see skill docker).",
+    match = ["docker push registry.example.com/api:1.4.2"],
+    not_match = ["docker build -t api:1.4.2 ."],
+)
+
+prefix_rule(
+    pattern = ["argocd", "app", ["sync", "delete", "rollback", "set", "create", "terminate-op", "patch"]],
+    decision = "prompt",
+    justification = "Changes a cluster through Argo CD.",
+    match = ["argocd app sync web"],
+    not_match = ["argocd app get web", "argocd app diff web"],
+)
+
+prefix_rule(
+    pattern = ["ansible-playbook"],
+    decision = "prompt",
+    justification = "Changes hosts unless run with --check.",
+    match = ["ansible-playbook site.yml"],
+)
+
+prefix_rule(
+    pattern = [["pnpm", "yarn", "bun"], "add"],
+    decision = "prompt",
+    justification = "New package. Built-ins first; frontend runtime packages need the user's OK (AGENTS.md).",
+    match = ["pnpm add zustand", "yarn add -D vitest"],
+    not_match = ["pnpm install --frozen-lockfile"],
+)
+
+prefix_rule(
+    pattern = ["npm", ["install", "i", "add"]],
+    decision = "prompt",
+    justification = "May add a package. Use npm ci for a lockfile install; new packages need a reason (AGENTS.md).",
+    match = ["npm install zustand", "npm i -D vitest"],
+    not_match = ["npm ci", "npm run build"],
+)
