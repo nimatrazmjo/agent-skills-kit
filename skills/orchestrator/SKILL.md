@@ -22,17 +22,21 @@ Stop until answered if the answer changes the design.
 - Language: Angular/React/NestJS => `typescript`; FastAPI/Django => `python`. Always paired with the framework skill.
 - Read versions. Pass them to every delegate.
 
-## 3. Plan (write it, show it)
+## 3. Plan (write it to a file, show it, get approval)
+Write the plan to `.agents/plans/<YYYY-MM-DD>-<slug>.md` (commit it with the work if the team wants a record). It is the shared state across phases, sessions and tools: each phase updates its checkboxes and notes. Show it to the user and **wait for approval before any phase starts**.
+
 Order is fixed: **contract -> backend -> frontend -> devops -> review**. Skip phases the task does not touch.
 
 ```
 Task: <feature>
+Acceptance criteria: [...]
 Contract: <endpoints / events / types>   (skill: api-contract)
 BE tasks: [...]                          (skill: <be-stack>, <language>, backend-core)
 FE tasks: [...]                          (skill: <fe-stack>, typescript, frontend-core)
 Ops tasks: [...]                         (skill: devops-core, devsecops, renovate, <tools>)
 Approvals needed: [commands that change real environments]
 Verify:   build + lint + tests each project, then contract check
+Status:   - [ ] contract  - [ ] backend  - [ ] frontend  - [ ] devops  - [ ] review
 Open questions: [...]
 ```
 
@@ -43,13 +47,14 @@ For every new file/module in the plan, name its folder using `project-structure`
 Use `api-contract`. The contract file (OpenAPI / shared types) is the single source of truth. FE and BE both code against it; FE may mock it until BE is done.
 
 ## 5. Delegate
-Give each delegate: the plan slice, the contract path, the stack + version, the files it owns, and "done = tests pass + lint clean".
+Give each delegate: the plan file path and its slice, the contract path, the stack + version, the files it owns, and "done = lint + type-check + tests pass, with the command output in your report". Delegates follow `dev-workflow` (test first, small steps); migrations follow `database`; test levels follow `testing`.
 
 | Tool | How to delegate |
 |---|---|
 | Claude Code | Spawn subagents `backend-dev`, `frontend-dev`, `devops-dev`, `reviewer` (in `.claude/agents/`). BE and FE can run in parallel once contract is fixed. |
 | GitHub Copilot | Hand off to custom agents `backend-dev`, `frontend-dev`, `devops-dev`, `reviewer` (in `.github/agents/`), or run them as sequential phases. |
-| Codex / Antigravity | Run sequential phases. At each phase start, load that phase's stack skill and work only on that slice. |
+| Codex | Custom agents `backend-dev`, `frontend-dev`, `devops-dev`, `reviewer` (in `.codex/agents/`): ask Codex to spawn them per phase. Without subagents: sequential phases, loading that phase's skills. |
+| Antigravity | Subagents in `.agents/agents/` (invoked with `invoke_subagent`; the reviewer has read and run tools only). Or sequential phases. |
 
 Rules for delegates:
 - One owner per file. FE delegate never edits BE files and vice versa. `devops-dev` owns Dockerfiles, IaC, manifests, pipelines; app code changes it needs (env vars, health endpoint, ports) go back to the BE/FE delegate.
@@ -57,6 +62,7 @@ Rules for delegates:
 - A delegate that finds a contract problem stops and reports; only the orchestrator changes the contract.
 
 ## 6. Integrate and verify
+- Trust evidence, not reports: a delegate's "tests pass" needs the command and its output. Re-run the build, lint and tests yourself before calling a phase done, and tick it in the plan file.
 - DevOps: read-only validation only (fmt/lint/validate/plan/template/diff/--check); summarize plan adds/changes/destroys.
 - Run each project's build / lint / test commands (read them from package.json scripts, Makefile, pyproject).
 - Check FE calls match the contract (paths, verbs, field names, status codes). Shared types: FE types generated from (or validated by Zod against) the OpenAPI spec, BE types are the source.

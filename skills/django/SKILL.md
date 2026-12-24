@@ -30,7 +30,7 @@ One app per bounded domain. Custom `User` model from day one (`AUTH_USER_MODEL`)
 ## Services
 ```python
 @transaction.atomic
-def create_order(*, user: User, data: dict) -> Order:
+def create_order(*, user: User, data: dict[str, Any]) -> Order:  # data: serializer.validated_data
     order = Order.objects.create(owner=user, **data)
     ...
     return order

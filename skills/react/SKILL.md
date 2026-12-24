@@ -1,6 +1,6 @@
 ---
 name: react
-description: React (18/19) patterns — function components, hooks rules, state placement, server-state with a query library, skeleton loading states, forms, Server vs Client Components (Next.js App Router), stable APIs per React version, testing with Testing Library. Use when writing, changing, or reviewing React or Next.js code (*.tsx/*.jsx, react in package.json).
+description: React 19+ patterns — function components, hooks rules, state placement, server-state with a query library, skeleton loading states, forms, Server vs Client Components (Next.js App Router), stable APIs per React version, testing with Testing Library. Use when writing, changing, or reviewing React or Next.js code (*.tsx/*.jsx, react in package.json).
 ---
 
 # React
@@ -133,10 +133,10 @@ Don't use Server Components when:
 | 19.3 | `<ViewTransition>`, `addTransitionType` (the browser View Transitions API is only Baseline newly available: check browserslist) |
 | Compiler 1.0 | `babel-plugin-react-compiler` stable: no manual memoization |
 
-On React 18 use the 18 APIs (`forwardRef`, `Context.Provider`, no Actions hooks). Ask first before `unstable_*`/`experimental_*` APIs, `react@canary`/`@experimental` builds, or Next.js options under `experimental` in `next.config`. Don't rewrite working code to new APIs unless asked.
+Supported: React 19+ only (team policy). React 18 or older: stop, tell the user, and propose the upgrade path in the [React 19 upgrade guide](https://react.dev/blog/2024/04/25/react-19-upgrade-guide) (with Next.js: the matching Next.js upgrade guide); no new React 18-style code. Ask first before `unstable_*`/`experimental_*` APIs, `react@canary`/`@experimental` builds, or Next.js options under `experimental` in `next.config`. Don't rewrite working code to new APIs unless asked.
 
 ## Forms
-- Default (no form lib installed): React 19 `<form action>` + `useActionState` + Zod `safeParse`; field errors from `z.flattenError(...).fieldErrors`; on errors return the submitted `FormData` so values survive React's automatic form reset. React 18: controlled inputs + Zod on submit.
+- Default (no form lib installed): React 19 `<form action>` + `useActionState` + Zod `safeParse`; field errors from `z.flattenError(...).fieldErrors`; on errors return the submitted `FormData` so values survive React's automatic form reset.
 - react-hook-form + `zodResolver` only if the project already has them; ask before adding (e.g. very large or dynamic forms). Form type = `z.infer<typeof Schema>`. Show BE field errors on fields.
 - Validate API responses with Zod in the query function (`queryFn: async () => OrderPage.parse(await api.get(...))`) unless a trusted generated client is used.
 - Pending submit: disabled button + label, never a spinner. React 19 form actions: `useFormStatus` in a child of the `<form>`; react-hook-form: `formState.isSubmitting`; TanStack: `mutation.isPending`.

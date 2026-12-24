@@ -64,5 +64,22 @@ ignore = ["PLR0913"]
 ## Commands before "done"
 `uv run ruff format --check .` · `uv run ruff check .` · `uv run mypy .` · `uv run lint-imports` · `uv run pytest`
 
+## Standard library before packages (team policy, Python 3.12+)
+If the project already has a package for the job, keep it; never add a second one. Otherwise:
+| Need | Stdlib | Instead of |
+|---|---|---|
+| Time zones, UTC | `zoneinfo.ZoneInfo`, `datetime.UTC` | pytz |
+| Read TOML | `tomllib` | toml, tomli |
+| Simple data classes | `dataclasses` (`slots=True`, `kw_only=True`, `frozen=True`) | attrs (unless already used); Pydantic only at I/O boundaries |
+| Chunk an iterable | `itertools.batched` (3.12) | more-itertools `chunked` |
+| String enums | `enum.StrEnum` | custom `str, Enum` mixins |
+| Typing helpers | `typing.Self`, `typing.override` (3.12) | typing_extensions for these |
+| Structured concurrency | `asyncio.TaskGroup`, `asyncio.timeout` | hand-rolled gather/cancel code |
+| Secure tokens | `secrets.token_urlsafe`, `secrets.compare_digest` | random, custom compare |
+| Paths, temp files | `pathlib`, `tempfile` | os.path string juggling |
+| Memoize | `functools.cache` / `lru_cache` | cachetools for simple cases |
+| Dependency order | `graphlib.TopologicalSorter` | toposort |
+No stdlib equivalent worth using: HTTP client (use `httpx`, already the FastAPI test client), data validation (Pydantic / DRF serializers).
+
 ## Do not
 Untyped functions · `Any` · bare `# type: ignore` · `typing.List/Optional/Union` old style in new code · pip/poetry commands in a uv project · committing `.venv` · naive datetimes · `print` debugging left in code.

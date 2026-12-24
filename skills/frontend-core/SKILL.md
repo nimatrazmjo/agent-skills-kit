@@ -20,7 +20,7 @@ Framework-specific patterns are in `angular` / `react`; language rules in `types
 
 ## Loading states (team policy: skeleton everywhere, never a spinner)
 - Content loading (page, list, table, card, deferred section): a skeleton with the same layout and size as the real content, so nothing shifts when data arrives.
-- Skeleton when there is nothing to show yet (first load, or a new filter/page with no data yet). When data is on screen and only refreshes (refetch, reload, polling), keep it and set `aria-busy="true"`; never flash back to the skeleton.
+- Skeleton when there is nothing to show yet: first load, and every page, filter or sort change (team policy: the list area shows the skeleton; don't keep the previous page on screen, e.g. no TanStack `placeholderData: keepPreviousData`). When data is on screen and only refreshes (refetch, reload, polling), keep it and set `aria-busy="true"`; never flash back to the skeleton.
 - One shared primitive (`Skeleton` in the shared UI folder, or the design system's skeleton if the project already has one); no skeleton package. Each feature composes it into a skeleton of its own layout (`OrderListSkeleton`).
 - Accessibility: skeleton shapes `aria-hidden="true"`; the loading region `aria-busy="true"` until content is in; visually hidden text says what loads ("Loading orders…").
 - Motion: pulse/shimmer off under `prefers-reduced-motion: reduce`.

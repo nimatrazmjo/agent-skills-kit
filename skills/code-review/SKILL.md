@@ -7,6 +7,14 @@ description: Review a diff or a set of changes for correctness, security, contra
 
 Review the diff, not the whole codebase. Report findings ranked by severity: **blocker**, **should-fix**, **nit**. Each finding: file:line, problem, concrete failure scenario, fix.
 
+## How to review (in this order)
+1. **Intent**: read the task/PR description and acceptance criteria. Does the diff do that, all of it, and nothing else?
+2. **Risk first**: start with the riskiest files: auth, payments/money, migrations and data deletion, public API/contract, concurrency, infra/pipelines, security config. Small diffs there get the closest read.
+3. **Read callers and callees** of changed functions, not only the changed lines: a correct change can break a caller.
+4. **Run it**: check out the branch, run lint, type-check and the tests of the touched projects. A test that was not run is not evidence. Read the tests: would they fail if the new code were wrong (invert a condition in your head)?
+5. **Check the checklist** below, then write findings. Verify each finding against the code before reporting it; drop what you cannot back with a failure scenario.
+6. **Verdict**: "no blockers" or the list of blockers; say what you ran.
+
 ## Checklist
 1. **Correctness**: edge cases (empty, null, large, concurrent), error paths, off-by-one, async errors not awaited/caught.
 2. **Contract**: FE calls match spec (path, verb, fields, status codes); BE responses match spec; breaking change flagged.
@@ -15,7 +23,8 @@ Review the diff, not the whole codebase. Report findings ranked by severity: **b
 5. **Types**: no `any`/unsafe `as`/`!` (TS), no untyped defs/`Any`/bare `type: ignore` (Python); boundaries validated (Zod / Pydantic / serializers / class-validator); no loosened tsconfig, mypy, ESLint or ruff config.
 6. **Stack conventions**: new code uses only APIs stable in the installed version (preview/experimental/canary needs the user's OK); FE loading UI is a skeleton (no spinners), submits disable the button; apply the matching stack skill's "Do not" list (angular / react / nestjs / fastapi / django / docker / kubernetes / helm / terraform / opentofu / ansible / CI / argocd / cloud).
 7. **Infra**: plan destroys/replacements explained; secrets not in IaC/manifests/pipelines; least privilege; versions pinned per skill `renovate` (exact image tags, semver own images, no `latest`); rollback path (see `devops-core`, `devsecops`).
-8. **Tests**: new behaviour covered; tests assert behaviour, not implementation.
+8. **Tests**: acceptance criteria and every contract error status covered at the right level (skill `testing`); bug fixes have a regression test; tests assert behaviour, not implementation; no `.only`/`skip`, no sleeps.
+   **Migrations**: expand/contract safe for old and new code running together; concurrent index creation; batched backfills; reversible or marked one-way (skill `database`).
 9. **Dependencies**: each new package justified (native, framework and existing-package options checked); frontend runtime packages approved by the user; no second package for the same job.
 10. **Structure**: files in the right folder per `references/structure.md`; no cross-feature/cross-module deep imports; boundary lint (eslint-plugin-boundaries / import-linter) passes.
 11. **Scope**: unrelated changes, dead code, debug logs.

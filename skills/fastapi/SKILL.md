@@ -19,6 +19,7 @@ Full tree and dependency rules: `references/structure.md`.
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 UserDep = Annotated[User, Depends(get_current_user)]
 
+
 @router.post("", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
 async def create_order(body: OrderCreate, session: SessionDep, user: UserDep) -> OrderOut:
     return await service.create_order(session, user, body)

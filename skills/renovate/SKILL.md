@@ -14,7 +14,7 @@ description: Version pinning policy and Renovate setup — exact tags for third-
 | GitHub Actions | exact release tag | `actions/checkout@v7.0.1` | `@v7`, `@main` |
 | Azure Pipelines tasks | full version | `AzureCLI@2.284.1` | `AzureCLI@2` |
 | GitLab CI/CD components | exact version | `.../<name>@1.2.0` | `@~latest`, `@1`, a branch |
-| Runtimes and tools | exact version | `.nvmrc` `24.24.0`, `.python-version` `3.12.16`, `"packageManager": "pnpm@12.29.0"`, setup-uv `version: "0.14.0"` | `lts/*`, `24`, `3.12` |
+| Runtimes and tools | exact version | `.nvmrc` `24.24.0`, `.python-version` `3.12.16`, `"packageManager": "pnpm@12.30.1"`, setup-uv `version: "0.14.0"` | `lts/*`, `24`, `3.12` |
 | Terraform/OpenTofu providers, Helm chart deps, Ansible collections | version constraint + committed lock file | `~> X.Y` + `.terraform.lock.hcl`, `Chart.lock` | no lock file |
 
 The versions above show the format only (checked 2026-12). Look up the current release; never invent or copy one.

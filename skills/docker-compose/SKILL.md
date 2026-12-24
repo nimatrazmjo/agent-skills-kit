@@ -10,7 +10,7 @@ Scope: local dev, CI integration tests, small single-host deploys. Production on
 ## File rules
 - File name `compose.yaml` (`docker-compose.yml` still works). Use `docker compose` (v2 plugin), not `docker-compose` v1.
 - No top-level `version:` — obsolete in the Compose Specification.
-- Exact image tags (`postgres:17.12`, `redis:7.4.1`); never `latest` or major-only (`postgres:17`). Renovate updates them (skill `renovate`). Build local services from their Dockerfile (`build: ./api`).
+- Exact image tags (`postgres:17.12`, `redis:7.4.12`); never `latest` or major-only (`postgres:17`). Renovate updates them (skill `renovate`). Build local services from their Dockerfile (`build: ./api`).
 - `depends_on` with `condition: service_healthy` + a `healthcheck` on the dependency (DB, broker). Plain `depends_on` only orders start, not readiness.
 - Config via `environment:` + `env_file: .env` (`.env` git-ignored; commit `.env.example`). Secrets via `secrets:` when needed.
 - Named volumes for data; bind mounts only for source code in dev.

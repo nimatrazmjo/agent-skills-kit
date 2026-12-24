@@ -6,6 +6,7 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 ## Working mode
 - Do not guess. If requirement, stack version, or contract is unclear: ask before coding.
 - For any task touching more than one layer (FE + BE, or 2+ services): use the `orchestrator` skill.
+- Non-trivial change: follow skill `dev-workflow` (plan, branch, test first, verify, PR). Bug or failing test: skill `debugging` (reproduce, root cause, regression test). Schema change: skill `database`.
 - Before writing code: load the language skill (`typescript` for Angular/React/NestJS, `python` for FastAPI/Django) AND the framework skill (`angular`, `react`, `nestjs`, `fastapi`, `django`).
 - Type safety is mandatory: TypeScript strict+ with no `any`; Python fully typed under `mypy --strict`. Never weaken type/lint config to make code pass.
 - Before infra/pipeline work: use `devops-core` + the tool skill (`docker`, `docker-compose`, `kubernetes`, `helm`, `terraform`, `opentofu`, `ansible`, `github-actions`, `gitlab-ci`, `azure-pipelines`, `argocd`, `aws`, `azure`, `gcp`, `observability`, `devsecops`, `renovate`).
@@ -23,6 +24,7 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 - Never run a command that changes a real environment without the user's explicit approval in this conversation: `apply`, `destroy`, `kubectl apply/delete`, `helm upgrade/uninstall`, `argocd app sync`, `ansible-playbook` without `--check`, cloud CLI create/update/delete, `docker push`.
 - Show the exact command, target (context/account/subscription/project/workspace), and plan/diff first.
 - Read-only commands (`plan`, `validate`, `lint`, `template`, `diff`, `--check`, `get`, `describe`) are allowed.
+- Installed guard hooks (`.agents/hooks/guard.py`) block or ask for these commands. Never work around a blocked command (other spelling, script, `--no-verify`); ask the user instead.
 
 ## Security
 - No secrets in code, logs, or commits. Config via env.

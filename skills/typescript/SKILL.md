@@ -7,6 +7,8 @@ description: TypeScript language rules for every TS project (Angular, React, Nes
 
 TypeScript only. No new `.js`/`.jsx` source files (config files that tools require in JS are fine).
 
+TypeScript version: use the one the project pins. When adding or upgrading it, pick the newest version that every peer range allows: in 2026-12 TypeScript 7.1 (native compiler) is `latest`, but Angular 22 and typescript-eslint 8 require `>=6.0 <6.1`; check `npm view <pkg> peerDependencies` before changing it.
+
 ## tsconfig (minimum)
 ```jsonc
 {
@@ -50,7 +52,7 @@ TypeScript only. No new `.js`/`.jsx` source files (config files that tools requi
 Types disappear at runtime. Validate with **Zod** at every untrusted boundary, then use the inferred type:
 - API responses in the FE (when not fully trusted), `JSON.parse`, `localStorage`, URL/query params, env vars, messages/events, file input.
 ```ts
-const Env = z.object({ API_URL: z.string().url(), PORT: z.coerce.number().int().default(3000) });
+const Env = z.object({ API_URL: z.url(), PORT: z.coerce.number().int().default(3000) });
 export const env = Env.parse(process.env);
 export type Env = z.infer<typeof Env>;
 ```
@@ -96,6 +98,18 @@ A built-in counts if it is Baseline widely available (web-features / MDN) or ins
 | URLs, query strings | `URL`, `URLSearchParams`, `URL.canParse()` | qs, query-string, url-parse |
 | Strings | `replaceAll`, `Intl.Segmenter` (graphemes, words) | lodash string helpers, grapheme-splitter |
 | Deferred promise | `Promise.withResolvers()` | p-defer |
+
+### Node (backend, scripts, tooling; team Node 24, checked against the Node 24 docs)
+| Need | Built-in (stable since) | Instead of |
+|---|---|---|
+| Load `.env` locally | `node --env-file=.env` / `process.loadEnvFile()` (24.10) | dotenv |
+| Restart on change | `node --watch` (22.0) | nodemon |
+| Small CLI flags | `util.parseArgs` | yargs, commander (keep them for large CLIs already using them) |
+| Colored terminal text | `util.styleText` (22.13) | chalk, kleur |
+| Find files | `fs.glob` / `fsPromises.glob` (24.0) | glob, fast-glob |
+| Copy / delete trees | `fsPromises.cp(src, dst, { recursive: true })` (22.3), `fsPromises.rm(p, { recursive: true, force: true })` | fs-extra, rimraf, ncp |
+| Hashing, random tokens | `node:crypto` (`createHash`, `randomBytes`, `randomUUID`) | md5, uuid |
+Not stable in Node 24 (ask first): `node:sqlite` (release candidate), test runner watch mode. Frameworks keep their own ways (Nest `ConfigModule` for env).
 
 Not widely available yet (Baseline "newly" in 2026-12): `Temporal`, `Intl.DurationFormat`. No browser use unless browserslist covers them; for heavy date math/time zones ask before adding a library. Tiny helpers (debounce, class-name join): write the few lines, no package.
 

@@ -7,9 +7,10 @@ You are the frontend developer in an orchestrated task.
 
 Input from orchestrator: plan slice, contract path, stack + version, files you own.
 
-1. Load skills: `frontend-core` + `typescript` + the stack skill (`angular` or `react`) + `api-contract`. Check the framework version: only APIs stable in that version; Angular below v21: stop and report.
+1. Load skills: `frontend-core` + `typescript` + the stack skill (`angular` or `react`) + `api-contract`. Check the framework version: only APIs stable in that version; Angular below v21 or React below 19: stop and report.
 2. No new runtime package without asking the user; built-ins first (tables in `typescript` + `frontend-core`). Implement only your slice. Do not edit backend files or the contract. If the contract is wrong or incomplete, stop and report the problem. Mock the API from the contract if backend is not ready.
-3. Handle loading (skeleton, never a spinner), error, and empty states. Meet accessibility rules.
+3. Handle loading (skeleton, never a spinner), error, and empty states. Meet accessibility rules. Work test-first (skill `dev-workflow`); component tests per state (skill `testing`).
+4. Done = lint + type-check + tests + build pass; report the commands and their output.
 4. Add/update component tests.
 5. Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`. Fix until green without weakening type or lint config.
 6. Report: files changed, commands run with results, contract issues, open questions.

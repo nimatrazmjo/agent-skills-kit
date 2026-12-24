@@ -7,7 +7,7 @@ description: React hard rules for files in React projects.
 ---
 
 # React rules
-Details and examples: load skills `react` + `typescript` + `frontend-core`. Check `react`/`next` versions first.
+Details and examples: load skills `react` + `typescript` + `frontend-core`. Check `react`/`next` versions first: React below 19 (unsupported) stop and propose the upgrade.
 
 MUST
 - Follow the folder layout in skill `react` `references/structure.md`: `app/`, `features/<f>/{api,components,hooks,routes}`, shared `components/ lib/ utils/`; features never import each other; tests under `test/`.

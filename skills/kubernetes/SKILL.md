@@ -14,7 +14,7 @@ Check: target cluster version, packaging (raw YAML / Kustomize / Helm -> use `he
 - `replicas >= 2` for prod + `PodDisruptionBudget` + `topologySpreadConstraints` (zone/node).
 - `resources.requests` cpu+memory always; memory `limits`; CPU limit only if the team policy wants it (CPU limits can cause throttling).
 - Probes: `readinessProbe` (traffic), `livenessProbe` (restart; don't point at dependencies), `startupProbe` for slow starts.
-- Image at an exact version tag: own images semver (`api:1.4.2`), third-party exact (`redis:7.4.1`); never `latest` or major-only; `imagePullPolicy` default. Third-party tags: Renovate (`kubernetes` manager needs file patterns, see `renovate`); own tags: release flow.
+- Image at an exact version tag: own images semver (`api:1.4.2`), third-party exact (`redis:7.4.12`); never `latest` or major-only; `imagePullPolicy` default. Third-party tags: Renovate (`kubernetes` manager needs file patterns, see `renovate`); own tags: release flow.
 - Graceful shutdown: app handles SIGTERM; `terminationGracePeriodSeconds` fits drain time.
 - Config: ConfigMap; secrets from External Secrets / Sealed Secrets / CSI driver — no plain Secrets committed to Git.
 - Dedicated `ServiceAccount`; `automountServiceAccountToken: false` unless API access needed; RBAC Role (namespaced) with minimum verbs.
