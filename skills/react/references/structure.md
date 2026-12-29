@@ -1,5 +1,7 @@
 # React folder structure (feature-based)
 
+For new projects. Existing project: follow its layout and test location; never move files unasked.
+
 Vite SPA shown; Next.js App Router differences below.
 
 ```

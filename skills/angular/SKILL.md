@@ -5,7 +5,7 @@ description: Angular (v21+, supported versions only) patterns — standalone com
 
 # Angular (v21+)
 
-Folder layout (feature-based, core/shared/features, tests in `test/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
+Folder layout (feature-based, core/shared/features, tests in `test/`): read `references/structure.md`. v21 store: `references/v21-store.md`; test example: `references/testing.md`. Repo-level layout: skill `project-structure`.
 
 **Builds on `typescript`** (strict+, no `any`/casts, Zod at boundaries, typescript-eslint, Prettier, pnpm). Load it too. Same for `frontend-core`. If a skill named here is not installed, say so. Loading-state policy: `frontend-core` (skeleton, never a spinner).
 
@@ -20,7 +20,7 @@ Read `@angular/core` in package.json.
 | Zoneless | default (existing zone apps: keep unless asked) | default |
 | Vitest (`@angular/build:unit-test`) | stable, default for new projects | same |
 | OnPush | set `changeDetection: ChangeDetectionStrategy.OnPush` | default: don't set it |
-| `resource` / `rxResource` / `httpResource` | experimental: ask, else store service with `signal<Load<T>>` | stable: use |
+| `resource` / `rxResource` / `httpResource` | experimental: ask, else store service (`references/v21-store.md`) | stable: use |
 | Signal Forms (`@angular/forms/signals`) | experimental: ask, else typed Reactive Forms | stable: prefer for new forms |
 | HTTP backend | XHR default (`withFetch()` opt-in) | fetch default; `withFetch()` deprecated; `withXhr()` only for upload progress, never in SSR |
 
@@ -48,10 +48,16 @@ Angular already ships these; don't add a package for them:
 - Small and single purpose; presentational components have no injected data services.
 
 ```ts
+const toStatus = (v: unknown): OrderStatus => (v === 'closed' ? 'closed' : 'open');
+
 @Component({
   selector: 'app-order-list',
   imports: [DatePipe, RouterLink, OrderListSkeleton, ErrorBanner],
+  // v21: add changeDetection: ChangeDetectionStrategy.OnPush
   template: `
+    <p role="status" class="sr-only">
+      @if (orders.isLoading() && !orders.hasValue()) { Loading orders… }
+    </p>
     <section aria-labelledby="orders-title" [attr.aria-busy]="orders.isLoading()">
       <h2 id="orders-title">Orders</h2>
       @if (orders.error(); as error) {
@@ -68,9 +74,10 @@ Angular already ships these; don't add a package for them:
   `,
 })
 export class OrderList {
-  readonly status = input<OrderStatus>('open');
+  // route/query binding passes raw strings, or undefined when absent: transform handles both
+  readonly status = input<OrderStatus, unknown>('open', { transform: toStatus });
   private readonly api = inject(OrdersApi);
-  readonly orders = rxResource({ // v22+ stable; on v21 ask, or use a store service with signal<Load<Order[]>>
+  readonly orders = rxResource({ // v22+ stable; on v21 ask, or use a store service (references/v21-store.md)
     params: () => ({ status: this.status() }),
     stream: ({ params }) => this.api.list(params),
   });
@@ -78,12 +85,13 @@ export class OrderList {
 ```
 Check `hasValue()` before `value()`: `value()` throws in the `error` status. `isLoading()` is true while loading and reloading.
 
-Skeleton primitive (`shared/ui/skeleton/skeleton.ts`, CSS in `frontend-core`); features compose it (`features/orders/ui/order-list-skeleton.ts`: visually hidden "Loading orders…" + rows of real-row height):
+Skeleton primitive (`shared/ui/skeleton/skeleton.ts`, CSS in `frontend-core`); features compose it (`features/orders/ui/order-list-skeleton.ts`: rows of real-row height; the "Loading orders…" status stays in the list, above):
 ```ts
 @Component({
   selector: 'app-skeleton',
   host: { class: 'skeleton', 'aria-hidden': 'true', '[style.width]': 'width()', '[style.height]': 'height()' },
   template: '',
+  // v21: add changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class Skeleton {
   readonly width = input('100%');
@@ -115,10 +123,12 @@ export class Skeleton {
 
 ## Routing
 - `provideRouter(routes, withComponentInputBinding())`; lazy features with `loadComponent` / `loadChildren`.
+- Input binding sets unmatched inputs to `undefined`, overriding defaults (v22 opt-out: `unmatchedInputBehavior: 'undefinedIfStale'`). URL values are unvalidated strings: parse in an input `transform`.
 - Functional guards/resolvers (`CanActivateFn`), not class guards.
 
 ## Forms
 - v22: prefer Signal Forms for new forms: `model = signal<NewOrder>({ email: '' })`, `orderForm = form(this.model, (p) => { required(p.email); email(p.email); })`, template `[formField]="orderForm.email"` (import `FormField`), errors from `orderForm.email().errors()`, send with `submit(orderForm, ...)`. v21: typed Reactive Forms (`FormBuilder.nonNullable`). Not template-driven.
+- v22 wiring: `form(model, schema, { submission: { action: async (f) => { ... } } })` + `<form [formRoot]="orderForm">` (import `FormRoot`): prevents page reload, validates, runs the action. No hand-wired `(submit)`.
 - Map backend field errors onto controls.
 - Pending submit: disabled button + label, never a spinner. Signal Forms: `[disabled]="orderForm().submitting()"`; Reactive Forms: a `saving` signal set around the request.
 ```html
@@ -131,16 +141,22 @@ export class Skeleton {
 - No `window`/`document`/`localStorage` during render: use `afterNextRender()` or an injected abstraction.
 - Keep hydration on (`provideClientHydration()`); direct DOM manipulation breaks it.
 - Never put per-user data in module-level state on the server.
+- `security.allowedHosts` (angular.json) or `NG_ALLOWED_HOSTS`: list real hosts, never `'*'`. `trustProxyHeaders`: only behind a proxy you control that overwrites them; name the headers.
 
 ## HTTP
 - `provideHttpClient(withInterceptors([authInterceptor, errorInterceptor]))` — functional interceptors. v22: no `withFetch()` (deprecated, fetch is the default).
 - One API service per resource, typed from the OpenAPI spec (generated client preferred).
+- `HttpClient` XSRF is only the client half: the backend must set the `XSRF-TOKEN` cookie and verify the `X-XSRF-TOKEN` header.
+- Route guards are UX, not authorization: the server enforces access.
 - Upload progress (`<progress [value]="loaded()" [max]="total()">`): `observe: 'events'` + v21 `reportProgress: true` (XHR default), v22 `reportUploadProgress: true` with `provideHttpClient(withXhr())` (the fetch backend throws).
 
 ## Testing
 - Vitest is the default runner (v21+). Existing Karma/Jest setup: keep it; ask before migrating (the Karma-to-Vitest migration tool is experimental).
 - `TestBed` with `provideHttpClientTesting()`, set inputs with `fixture.componentRef.setInput()`.
 - Query by role/text (Angular Testing Library if installed).
+- Zoneless: `await fixture.whenStable()`, not `fakeAsync`/`tick` (they need zone.js); for timers use Vitest fake timers.
+- Test loading, error and empty states; end HTTP tests with `HttpTestingController.verify()`. Example: `references/testing.md`.
+- Before done: `ng build`, `ng test --watch=false`, `ng lint` (if configured). Angular CLI MCP (`npx @angular/cli mcp`: `search_documentation`, `get_best_practices`), if set up, answers version questions.
 
 ## Do not
 Code for Angular < v21 before the user decides on the upgrade · new runtime packages without asking (incl. CDK/Material) · `@angular/animations` in new code · experimental/developer-preview APIs without asking (incl. resources and Signal Forms on v21) · `NgModule` for new code · `standalone: true` · `@Input/@Output` decorators · `*ngIf/*ngFor` · `CommonModule` · `ngClass/ngStyle` · spinners (use skeletons / disabled + label) · reading `value()` without `hasValue()` · `effect` to sync signals · `signal.mutate` · manual `subscribe` without `takeUntilDestroyed` · `withFetch()` on v22 · `withXhr()` in SSR · `any` / `$any()` in templates · disabling `strictTemplates` · `bypassSecurityTrust*` on user data.

@@ -10,7 +10,7 @@ description: React hard rules for files in React projects.
 Details and examples: load skills `react` + `typescript` + `frontend-core`. Check `react`/`next` versions first: React below 19 (unsupported) stop and propose the upgrade.
 
 MUST
-- Follow the folder layout in skill `react` `references/structure.md`: `app/`, `features/<f>/{api,components,hooks,routes}`, shared `components/ lib/ utils/`; features never import each other; tests under `test/`.
+- Follow the folder layout in skill `react` `references/structure.md`: `app/`, `features/<f>/{api,components,hooks,routes}`, shared `components/ lib/ utils/`; features never import each other; tests under `test/`. Existing project: keep its layout and test location; never move files unasked.
 - Function components with a named props type; `.tsx` only; extend natives with `ComponentProps<'x'>`.
 - Only stable APIs of the installed React/Next.js version; `unstable_`/canary/experimental APIs or Next `experimental` options only after asking.
 - Hooks only at top level; keep `react-hooks` lint on with `exhaustive-deps`.

@@ -4,7 +4,14 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   { ignores: ['out/**', 'eslint.config.js'] },
   ...tseslint.configs.strictTypeChecked,
-  // same readability limits as skill `typescript`
+  // same extra rules and readability limits as skill `typescript`
+  {
+    rules: {
+      '@typescript-eslint/no-unsafe-type-assertion': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+    },
+  },
+  { files: ['**/*.ts'], rules: { '@typescript-eslint/explicit-module-boundary-types': 'error' } },
   {
     rules: {
       complexity: ['error', 10],

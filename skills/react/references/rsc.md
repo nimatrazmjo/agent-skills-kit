@@ -14,6 +14,7 @@ Boundary rules:
 - Server -> client props must be serializable: primitives, plain objects, arrays, `Map`/`Set`, `Date`, typed arrays, Promises (read with `use`), JSX, Server Functions. Not: other functions, class instances, unregistered symbols.
 - Server-only code (DB, secrets) starts with `import 'server-only'`.
 - Mutations: Server Functions (`'use server'`, a.k.a. Server Actions). They are reachable by direct POST: authenticate, authorize, parse input with Zod inside every one; return only what the UI needs.
+- After a mutation, refresh what's shown (Next 16, in the Server Function): `updateTag(tag)` (read-your-own-writes), `revalidatePath(path)`, `refresh()` (uncached data only), or `revalidateTag(tag, 'max')` (stale-while-revalidate; second argument required).
 - Context providers: one client `providers.tsx`, rendered in the root layout around `children`.
 - Next.js loading UI: route-level `loading.tsx` returns the feature skeleton; finer parts get `<Suspense fallback={<Skeleton… />}>`. With `cacheComponents` on, request-time data must sit inside `<Suspense>` or `'use cache'`.
 
@@ -24,4 +25,4 @@ Don't use Server Components when:
 Next.js 16
 - `middleware.ts` is renamed `proxy.ts` (export `proxy`). It is not the only auth check: authorize in Server Functions and data access too.
 - `params`, `searchParams`, `cookies()`, `headers()` are async: `await` them.
-- `error.tsx` (client component, `reset` button) per route segment; `not-found.tsx` with `notFound()`.
+- `error.tsx` (client component) per route segment; `not-found.tsx` with `notFound()`. Retry button calls `retry()` (stable 16.3: re-fetches and re-renders); `reset()` only clears error state. Before 16.3 check the installed version's props.
