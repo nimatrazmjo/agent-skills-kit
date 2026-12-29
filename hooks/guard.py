@@ -484,9 +484,9 @@ def deploy_rule(a: list[str]) -> Decision:
     argo_write = {"sync", "delete", "rollback", "set", "create", "terminate-op", "patch"}
     if tool == "argocd" and sub == "app" and len(pos) > 1 and pos[1] in argo_write:
         return ("ask", f"argocd app {pos[1]} changes a cluster")
-    if tool == "argocd" and sub in {"appset", "proj"} and len(pos) > 1:
-        if re.match(r"^(create|delete|edit|set|add-|remove-|allow-|deny-)", pos[1]):
-            return ("ask", f"argocd {sub} {pos[1]} changes what Argo CD may deploy")
+    argo_policy = r"^(create|delete|edit|set|add-|remove-|allow-|deny-)"
+    if tool == "argocd" and sub in {"appset", "proj"} and len(pos) > 1 and re.match(argo_policy, pos[1]):
+        return ("ask", f"argocd {sub} {pos[1]} changes what Argo CD may deploy")
     if tool == "pulumi" and sub in {"up", "update", "destroy", "import", "refresh", "cancel"}:
         return ("ask", f"pulumi {sub} changes real infrastructure")
     if tool == "cdk" and sub in {"deploy", "destroy", "import"}:
