@@ -1,6 +1,6 @@
 ---
 name: devops-core
-description: Tool-neutral DevOps rules — safety gates for real environments, plan-before-apply, environments and promotion, secrets, least privilege, pinning, immutability, rollback. Use together with any DevOps skill (docker, kubernetes, helm, terraform, opentofu, ansible, CI/CD, cloud, observability).
+description: Tool-neutral DevOps rules — safety gates for real environments, plan-before-apply, environments and promotion, secrets, least privilege, pinning, immutability, rollback. Use for any deploy, release, production, infrastructure or pipeline task, together with the DevOps tool skill (docker, kubernetes, helm, terraform, opentofu, ansible, CI/CD, cloud, observability).
 ---
 
 # DevOps Core
@@ -8,11 +8,15 @@ description: Tool-neutral DevOps rules — safety gates for real environments, p
 ## Safety gates (hard rules)
 Never run these against a real (non-local) environment without the user's explicit "yes" in this conversation, after showing the exact command and target:
 - `terraform/tofu apply|destroy|import|state rm|state mv`, `-auto-approve`
+- `terraform/tofu test` (run blocks default to apply: real resources), `refresh`
 - `kubectl apply|delete|edit|patch|scale|rollout restart|drain`, `helm install|upgrade|uninstall|rollback`
-- `ansible-playbook` without `--check`
+- `ansible-playbook` without `--check`, ad-hoc `ansible`, `ansible-pull`
+- database migrations (`alembic upgrade`, `prisma migrate deploy`, `manage.py migrate`, ...)
+- printing secret values (`kubectl get secret -o yaml`, `aws secretsmanager get-secret-value`, `az keyvault secret show`, `gcloud secrets versions access`): they land in the transcript
 - `argocd app sync|delete`, cloud CLI create/delete/update (`aws`, `az`, `gcloud`)
 - `docker push`, `docker system prune`, deleting volumes
-Allowed without asking: read-only commands (`plan`, `validate`, `lint`, `template`, `diff`, `--check`, `get`, `describe`, `logs`).
+Allowed without asking: read-only commands (`plan`, `validate`, `lint`, `template`, `diff`, `--check`, `get`, `describe`, `logs`), unless they print secrets. `--check` still runs tasks marked `check_mode: false`: look for them first.
+The guard hook reads command lines only (not scripts, `make`, package scripts): these rules apply there too.
 Always print the current context first: `kubectl config current-context`, `terraform workspace show`, cloud account/subscription/project.
 
 ## Workflow
@@ -39,7 +43,7 @@ Always print the current context first: `kubectl config current-context`, `terra
 ## Pinning and reproducibility (team policy; details + renovate.json: skill `renovate`)
 - Third-party images: exact version tags (`node:24.24.0-slim`); never `latest` or major-only (`node:24`).
 - Own images: semver only (`api:1.4.2`; pre-release `1.5.0-rc.1` for dev/staging); each tag pushed once; registry tag immutability on.
-- CI: pinned runner image (`ubuntu-24.04`, never `*-latest`); actions at exact tags (`@vX.Y.Z`); Azure tasks at full version; GitLab components at exact versions.
+- CI: pinned runner image (`ubuntu-24.04`, never `*-latest`); `actions/*` at exact tags (`@vX.Y.Z`); every third-party action at a full commit SHA with the version as a comment (`uses: owner/action@<40-char-sha> # vX.Y.Z`): tags can be moved (trivy-action, March 2026); Azure tasks at full version; GitLab components at exact versions.
 - Runtimes exact and equal everywhere: `.nvmrc` / `.python-version` = image tags = CI.
 - Providers, modules, charts, collections: version constraints + committed lock files (`.terraform.lock.hcl`, `Chart.lock`, `requirements.yml` versions).
 - Updates arrive only as Renovate PRs reviewed by a human; never automerge.

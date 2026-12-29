@@ -1,4 +1,4 @@
-# CI folder structure (GitHub Actions; same idea for GitLab/Azure)
+# CI folder structure (GitHub Actions)
 
 ```
 .github/
@@ -9,10 +9,9 @@
     reusable-node.yml  reusable-python.yml  reusable-docker.yml   # on: workflow_call
   actions/
     setup-pnpm/action.yml              # composite actions for repeated steps
-  zizmor.yml                           # unpinned-uses: ref-pin (team pins exact tags)
+  zizmor.yml                           # actions/* by tag, everything else by SHA
   CODEOWNERS
 renovate.json                          # repo root; see skill `renovate`
 ```
 - Monorepo: one CI workflow with `paths:` filters or a matrix over changed apps; deploy workflows per app.
 - Shared logic in reusable workflows/composite actions, not copy-paste.
-- GitLab: `.gitlab-ci.yml` + `.gitlab/ci/<area>.yml` via `include:local`. Azure: `azure-pipelines.yml` + `.azure-pipelines/templates/{steps,jobs,stages}/`.

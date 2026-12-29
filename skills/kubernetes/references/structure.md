@@ -5,14 +5,15 @@ deploy/k8s/
   base/
     <app>/
       kustomization.yaml
-      deployment.yaml  service.yaml  serviceaccount.yaml  hpa.yaml  pdb.yaml  networkpolicy.yaml  configmap.yaml
+      deployment.yaml  service.yaml  httproute.yaml  serviceaccount.yaml  hpa.yaml  pdb.yaml  networkpolicy.yaml  configmap.yaml
   components/                        # optional reusable Kustomize components (e.g. otel-sidecar, ingress-tls)
   overlays/
-    dev/      kustomization.yaml  patches/  (replicas, resources, image tags, config)
+    dev/      kustomization.yaml  patches/  (replicas unless HPA, resources, image tags, config)
     staging/  ...
     prod/     ...
   cluster/                           # cluster-scoped: namespaces, RBAC, CRDs, policies (separate ownership)
 ```
+- With an HPA, no `replicas:` in base or overlays.
 - One file per resource kind; file name = kind in kebab-case.
 - Overlays contain only differences (patches, `images:`, `replicas:`, `configMapGenerator` literals); no full copies of base.
 - Secrets never in this tree as plain `Secret`; use ExternalSecret/SealedSecret manifests.

@@ -7,7 +7,7 @@ deploy/charts/
     values-dev.yaml  values-staging.yaml  values-prod.yaml   # or keep env values in the GitOps repo
     templates/
       _helpers.tpl
-      deployment.yaml  service.yaml  serviceaccount.yaml  ingress.yaml  hpa.yaml  pdb.yaml  networkpolicy.yaml  configmap.yaml
+      deployment.yaml  service.yaml  serviceaccount.yaml  httproute.yaml  ingress.yaml  hpa.yaml  pdb.yaml  networkpolicy.yaml  configmap.yaml
       NOTES.txt
       tests/test-connection.yaml
     ci/  ct-values.yaml               # chart-testing inputs

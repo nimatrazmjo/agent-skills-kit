@@ -1,11 +1,11 @@
 ---
 name: gitlab-ci
-description: GitLab CI/CD best practices — .gitlab-ci.yml structure, rules (not only/except), needs for DAG pipelines, workflow rules, include and CI/CD components pinned by version, caching vs artifacts, environments with protected deploys, id_tokens OIDC for cloud auth, protected/masked variables. Use when writing, changing, or reviewing .gitlab-ci.yml or GitLab pipeline templates.
+description: GitLab CI/CD best practices — .gitlab-ci.yml structure, rules (not only/except), needs for DAG pipelines, workflow rules, include and CI/CD components pinned by version, caching vs artifacts, environments with protected deploys, id_tokens OIDC for cloud auth, protected/masked variables. Use when writing, changing, or reviewing .gitlab-ci.yml, .gitlab/ci/*.yml or GitLab pipeline templates.
 ---
 
 # GitLab CI/CD
 
-CI folder layout: see `github-actions` skill `references/structure.md` (GitLab section). Pinning policy + Renovate: skill `renovate`.
+CI folder layout: read `references/structure.md`. Pinning policy + Renovate: skill `renovate`.
 
 ## Structure
 - `stages:` explicit; jobs use `needs:` to build a DAG (jobs with no deps: `needs: []` so they start immediately).
@@ -17,18 +17,21 @@ CI folder layout: see `github-actions` skill `references/structure.md` (GitLab s
       - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
         when: never
       - if: $CI_COMMIT_BRANCH
+      - if: $CI_COMMIT_TAG   # without this, tag pipelines (releases, prod deploy) never start
   ```
 - `rules: changes:` for monorepo path filtering.
 - Reuse: `include:` (local/project/template) and **CI/CD components** pinned to an exact version (`component: $CI_SERVER_FQDN/group/comp/name@1.2.0`; never `@~latest`, `@1` or a branch), `extends:` / YAML anchors / `!reference` for shared bits.
+- Pin what you include: `include:project` with `ref:` (release tag or commit SHA), `include:remote` with `integrity:`. A SHA is the only immutable component ref; use it for components you don't control.
 - `default:` for shared `image`, `interruptible: true`, `retry` (on `runner_system_failure` etc.).
 - `timeout:` on long jobs. `resource_group:` on deploy jobs to serialize.
 
 ## Cache vs artifacts
-- `cache:` for dependencies (key on lock file: `key: { files: [package-lock.json] }`).
+- `cache:` for dependencies, keyed on the lock file: `key: { files: [pnpm-lock.yaml] }`, `paths: [.pnpm-store]` (`pnpm config set store-dir .pnpm-store`); uv: `uv.lock`.
 - `artifacts:` for build outputs passed to later jobs, with `expire_in`. Reports (`junit`, `coverage_report`, `sast`) for MR widgets.
 
 ## Security
 - Cloud auth with `id_tokens:` (OIDC) and a cloud trust scoped to project id + ref/environment. `CI_JOB_JWT*` were removed in 17.0.
+- Job token: keep the project's CI/CD job token allowlist enabled; add only the projects that need access.
 - Variables: **protected** (only on protected branches/tags) + **masked** for secrets; or external secrets (Vault, cloud secret managers).
 - Job `image:` / `services:` at exact version tags (`node:<x.y.z>-slim`), never `latest` or major-only; Renovate updates them. Don't run untrusted fork MR pipelines with secrets.
 - Use GitLab's security templates/components (SAST, secret detection, dependency/container scanning) or `devsecops` tools.

@@ -10,7 +10,12 @@ Folder layout: read `references/structure.md`.
 ## Layout
 Full tree and dependency rules: `references/structure.md`.
 - Inventory per environment; never mix prod and dev in one inventory.
-- Variables: role `defaults/` (overridable) < `group_vars` < `host_vars`. Prefix role variables with the role name (`nginx_port`).
+- Variables: role `defaults/` (overridable) < `group_vars` < `host_vars` < role `vars/` (constants). Prefix role variables with the role name (`nginx_port`).
+
+## Version
+Run `ansible --version` first.
+- core 2.19+: conditionals (`when:`, `that:`) must evaluate to a real boolean (`when: items | length > 0`, not `when: items`).
+- core 2.20+: injected fact variables are deprecated (off by default from 2.24): use `ansible_facts['os_family']`, not `ansible_os_family`.
 
 ## Tasks
 - Fully Qualified Collection Names: `ansible.builtin.copy`, `community.general.ufw`.
@@ -18,7 +23,7 @@ Full tree and dependency rules: `references/structure.md`.
 - **Idempotent**: use modules, not `shell`/`command`. If `command` is unavoidable: `creates:`/`removes:` or `changed_when:`/`failed_when:`.
 - Handlers for restarts (`notify:`), not unconditional restarts.
 - `become: true` only on tasks/plays that need it.
-- `ansible.builtin.template` with `{{ ansible_managed | comment }}` header; `validate:` for config files (e.g. `nginx -t -c %s`).
+- `ansible.builtin.template` with `{{ ansible_managed | comment }}` header; `validate:` for config files (e.g. `visudo -cf %s`; `nginx -t -c %s` works only for the main `nginx.conf`, not site snippets).
 - Loops with `loop:`; `block`/`rescue` for error handling.
 - YAML booleans `true/false`; no `yes/no`.
 
@@ -26,14 +31,16 @@ Full tree and dependency rules: `references/structure.md`.
 - Ansible Vault (`ansible-vault encrypt_string`) or lookup from secret manager/Vault. `no_log: true` on tasks handling secrets.
 - Vault password from a file/script outside the repo or CI secret.
 
-## Test and validate (read-only)
+## Test and validate
 ```
 ansible-lint
 ansible-playbook playbooks/site.yml --syntax-check
 ansible-playbook -i inventories/dev playbooks/site.yml --check --diff
-molecule test      # per role, if Molecule is set up
+molecule test      # per role, if set up; creates, changes and destroys test instances
 ```
-Real run (without `--check`): only with approval (see `devops-core`); start with `--limit` on one host / dev.
+- `--check` is not a guarantee: tasks with `check_mode: false` still change hosts; grep for it first. `--diff` can print secrets (`diff: false` / `no_log: true` on those tasks).
+- `molecule test`: fine with local containers; ask first if the driver creates cloud resources.
+Real run (without `--check`, including ad-hoc `ansible -m` and `ansible-pull`): only with approval (see `devops-core`); start with `--limit` on one host / dev.
 
 ## Do not
 Short module names · `shell` where a module exists · secrets in plain vars · `ignore_errors: true` to hide failures · non-idempotent tasks · unpinned collections · running against prod inventory without `--check` first.

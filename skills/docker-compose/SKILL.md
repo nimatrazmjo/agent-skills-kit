@@ -8,7 +8,7 @@ description: Docker Compose for local development and test stacks — compose.ya
 Scope: local dev, CI integration tests, small single-host deploys. Production on Kubernetes uses `kubernetes`/`helm` instead.
 
 ## File rules
-- File name `compose.yaml` (`docker-compose.yml` still works). Use `docker compose` (v2 plugin), not `docker-compose` v1.
+- File name `compose.yaml` (`docker-compose.yml` still works). Use the `docker compose` plugin, not the old `docker-compose` v1 binary.
 - No top-level `version:` — obsolete in the Compose Specification.
 - Exact image tags (`postgres:17.12`, `redis:7.4.12`); never `latest` or major-only (`postgres:17`). Renovate updates them (skill `renovate`). Build local services from their Dockerfile (`build: ./api`).
 - `depends_on` with `condition: service_healthy` + a `healthcheck` on the dependency (DB, broker). Plain `depends_on` only orders start, not readiness.
@@ -17,6 +17,7 @@ Scope: local dev, CI integration tests, small single-host deploys. Production on
 - Expose only needed ports; bind to localhost for DBs: `"127.0.0.1:5432:5432"`.
 - `profiles:` for optional services (e.g. `observability`, `tools`).
 - Overrides: `compose.yaml` (base) + `compose.override.yaml` (dev, auto-loaded) + `compose.ci.yaml` (`-f` explicitly).
+- Single-host deploys also need `restart: unless-stopped`, `mem_limit`/`cpus`, log rotation (`logging.options`: `max-size`, `max-file`) and file-based `secrets:` for credentials.
 - Hot reload: `develop.watch` (`docker compose watch`) or a bind mount.
 
 ## Example
@@ -25,22 +26,25 @@ services:
   api:
     build: ./api
     env_file: .env
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
     depends_on:
       db: { condition: service_healthy }
   db:
     image: postgres:<x.y>   # exact: postgres versions are major.minor
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
-    volumes: [db-data:/var/lib/postgresql/data]
+    # 18+: mount the parent dir. 17 and older: /var/lib/postgresql/data
+    volumes: [db-data:/var/lib/postgresql]
     ports: ["127.0.0.1:5432:5432"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"   # TCP: the temporary init server is socket-only]
       interval: 5s
       retries: 10
 volumes:
   db-data:
 ```
+
+Postgres volume path depends on the major. Moving an existing volume to 18+ is a data migration (dump/restore or `pg_upgrade`), not just a path edit.
 
 ## Validate
 `docker compose config` (resolves + validates) · `docker compose up -d --wait` · `docker compose ps`.

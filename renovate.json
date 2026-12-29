@@ -1,7 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":semanticCommits", "group:allNonMajor"],
+  "minimumReleaseAge": "3 days",
   "packageRules": [
+    { "matchManagers": ["github-actions"], "matchDepTypes": ["action"], "matchPackageNames": ["!actions/**"], "pinDigests": true },
     { "matchPackageNames": ["python"], "groupName": "python" },
     { "matchFileNames": ["tests/examples/**"], "groupName": "skill example toolchain", "commitMessageTopic": "skill example toolchain" }
   ]

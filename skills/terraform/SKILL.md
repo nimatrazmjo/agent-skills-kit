@@ -1,13 +1,13 @@
 ---
 name: terraform
-description: Terraform best practices — repo and module layout, remote state with locking, environments, provider/module version pinning, variables and outputs, naming and tagging, for_each over count, moved/import blocks, fmt/validate/tflint/checkov, terraform test, plan review. Use when writing, changing, or reviewing Terraform (*.tf) code or running Terraform workflows.
+description: Terraform best practices — repo and module layout, remote state with locking, environments, provider/module version pinning, variables and outputs, naming and tagging, for_each over count, moved/import blocks, fmt/validate/tflint/checkov, terraform test, plan review. Use when writing, changing, or reviewing Terraform (*.tf) code or running Terraform workflows. For OpenTofu projects use opentofu.
 ---
 
 # Terraform
 
 Folder layout (modules/ + live/<env>/<area> root modules): read `references/structure.md`.
 
-Also install HashiCorp's official skills for deeper guidance: `hashicorp/agent-skills` (Claude Code: `claude plugin marketplace add hashicorp/agent-skills`; others: `npx skills add hashicorp/agent-skills/...`). This skill holds the team baseline.
+Also install HashiCorp's official skills for deeper guidance: `hashicorp/agent-skills` (Claude Code: `claude plugin marketplace add hashicorp/agent-skills`, then `claude plugin install terraform@hashicorp`; others: `npx skills add hashicorp/agent-skills`). This skill holds the team baseline.
 For OpenTofu projects use the `opentofu` skill (same rules + differences).
 
 ## Layout
@@ -19,16 +19,16 @@ Full tree and dependency rules: `references/structure.md`.
 ## Versions
 ```hcl
 terraform {
-  required_version = "~> 1.9"            # match the team's version
+  required_version = "~> 1.17"           # match the team's version
   required_providers {
-    aws = { source = "hashicorp/aws", version = "~> 5.0" }
+    aws = { source = "hashicorp/aws", version = "~> 6.0" }  # existing project: keep its major
   }
 }
 ```
 Commit `.terraform.lock.hcl`. Pin module versions (`version = "x.y.z"` or `?ref=vX.Y.Z` for git).
 
 ## State
-- Remote backend with locking and encryption (S3 + lockfile/DynamoDB per Terraform version, azurerm, gcs, HCP Terraform). Never commit `*.tfstate`.
+- Remote backend with locking and encryption (S3 with `use_lockfile = true`; DynamoDB locking is deprecated; azurerm, gcs, HCP Terraform). Never commit `*.tfstate`.
 - State access restricted; state may contain secrets.
 - Refactors: `moved {}` blocks instead of `state mv`; adopt existing resources with `import {}` blocks; `removed {}` to forget without destroy.
 
@@ -40,7 +40,7 @@ Commit `.terraform.lock.hcl`. Pin module versions (`version = "x.y.z"` or `?ref=
 - Tags via provider `default_tags` (AWS) or a `local.tags` merged everywhere.
 - `lifecycle { prevent_destroy = true }` on stateful critical resources (DBs, buckets with data).
 - No hard-coded IDs/regions/account numbers; use variables and data sources.
-- Secrets: read from secret manager via data source or ephemeral resources (newer versions); never in `.tfvars` committed.
+- Secrets: read from secret manager via data source or ephemeral resources (1.10+) with write-only arguments (1.11+); never in `.tfvars` committed.
 
 ## Validate (read-only, no approval needed)
 ```
@@ -48,9 +48,10 @@ terraform fmt -recursive -check
 terraform init -backend=false && terraform validate
 tflint --recursive
 checkov -d .   (or trivy config .)
-terraform test          # *.tftest.hcl for modules
 terraform plan -out=tfplan   # needs credentials; read-only
 ```
+`terraform test` is **not** read-only by default: `run` blocks default to `command = apply` and create real resources. No approval needed only when every `run` uses `command = plan` or all providers are mocked (`mock_provider`); check the `*.tftest.hcl` files first, otherwise ask.
+
 Review the plan: count of add/change/destroy; flag every `destroy` and `-/+ replace` to the user with the reason.
 
 ## Apply
