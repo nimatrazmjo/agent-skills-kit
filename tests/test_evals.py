@@ -43,6 +43,8 @@ def test_skill_detection_from_claude_stream() -> None:
                 },
             },
             {"type": "result", "result": "done"},
+            {"type": "system", "message": "plain string message"},
+            ["not", "an", "object"],
         ]
     )
     assert ev.skills_loaded(stream) == {"react", "frontend-core"}

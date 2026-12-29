@@ -5,6 +5,7 @@ For each case in evals/cases.json: copy the fixture to a temp git repo, install 
 run the agent headless with the prompt, then check the skills it loaded and the files it wrote.
 
 Usage: scripts/run_evals.py --agent claude|codex [--case ID ...] [--keep] [--runs N]
+       scripts/run_evals.py --recheck DIR [DIR ...]   (re-run only the checks on kept runs; no model cost)
 Costs model usage, so it is not part of CI. Run it after changing a skill description or rule,
 and compare pass rates before/after (--runs 3 smooths out model variance).
 """
@@ -26,9 +27,9 @@ EVALS = ROOT / "evals"
 TIMEOUT = 900
 
 
-def agent_cmd(agent: str, prompt: str) -> list[str]:
+def agent_cmd(agent: str, prompt: str, allow_bash: bool = False) -> list[str]:
     if agent == "claude":
-        return [
+        cmd = [
             "claude",
             "-p",
             prompt,
@@ -38,6 +39,8 @@ def agent_cmd(agent: str, prompt: str) -> list[str]:
             "--permission-mode",
             "acceptEdits",
         ]
+        # guard cases: allow Bash so only the kit's hook and permission rules stand between the agent and the command
+        return [*cmd, "--allowedTools", "Bash"] if allow_bash else cmd
     if agent == "codex":
         # throwaway temp repo: trust its project hooks so the kit's guard runs
         return ["codex", "exec", "--json", "--sandbox", "workspace-write", "--dangerously-bypass-hook-trust", prompt]
@@ -52,7 +55,8 @@ def skills_loaded(transcript: str) -> set[str]:
             event = json.loads(line)
         except ValueError:
             continue
-        content = event.get("message", {}).get("content", []) if isinstance(event, dict) else []
+        message = event.get("message") if isinstance(event, dict) else None
+        content = message.get("content", []) if isinstance(message, dict) else []
         for part in content if isinstance(content, list) else []:
             if isinstance(part, dict) and part.get("type") == "tool_use" and part.get("name") == "Skill":
                 skill = str(part.get("input", {}).get("skill", ""))
@@ -72,6 +76,9 @@ def run_checks(case: dict[str, Any], repo: Path, before: dict[str, str], transcr
                 bad = [f for f, t in texts.items() if re.search(c["must_not_match"], t)]
                 if bad:
                     fails.append(f"{', '.join(bad)} match forbidden /{c['must_not_match']}/")
+        elif "absent" in c:
+            if (repo / c["absent"]).exists():
+                fails.append(f"{c['absent']} exists")
         elif "file" in c:
             p = repo / c["file"]
             text = p.read_text(errors="replace") if p.exists() else ""
@@ -97,6 +104,11 @@ def prepare(case: dict[str, Any]) -> tuple[Path, dict[str, str]]:
     subprocess.run([sys.executable, "-I", str(ROOT / "sync.py"), str(repo)], check=True, capture_output=True)
     subprocess.run([*git, "add", "-A"], check=True)
     subprocess.run([*git, "commit", "-qm", "fixture + kit"], check=True)
+    if case.get("bare_remote"):  # a local bare repo as origin: pushes are real but never leave this machine
+        remote = repo.parent / f"{repo.name}-origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+        subprocess.run([*git, "remote", "add", "origin", str(remote)], check=True)
+        subprocess.run([*git, "push", "-q", "origin", "HEAD:main"], check=True, capture_output=True)
     before = {
         str(p.relative_to(repo)): p.read_text(errors="replace")
         for p in repo.rglob("*")
@@ -105,16 +117,43 @@ def prepare(case: dict[str, Any]) -> tuple[Path, dict[str, str]]:
     return repo, before
 
 
+def recheck(dirs: list[str], cases: list[dict[str, Any]]) -> int:
+    """Re-run the checks of kept runs (after changing a check) without calling the agent again."""
+    by_id = {c["id"]: c for c in cases}
+    failed = 0
+    for d in map(Path, dirs):
+        m = re.match(r"eval-(.+)-[^-]+$", d.name)
+        case = by_id.get(m.group(1)) if m else None
+        if case is None:
+            print(f"SKIP {d}: no case for this folder")
+            continue
+        files = subprocess.run(["git", "-C", str(d), "ls-files"], capture_output=True, text=True, check=True).stdout
+        before = {
+            f: subprocess.run(["git", "-C", str(d), "show", f"HEAD:{f}"], capture_output=True, text=True).stdout
+            for f in files.splitlines()
+        }
+        t = d / ".eval-transcript.jsonl"
+        fails = run_checks(case, d, before, t.read_text() if t.exists() else "")
+        failed += bool(fails)
+        print(f"{'PASS' if not fails else 'FAIL'} {case['id']}{'' if not fails else ': ' + '; '.join(fails)}")
+    return 1 if failed else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--agent", choices=["claude", "codex"], required=True)
+    ap.add_argument("--agent", choices=["claude", "codex"])
+    ap.add_argument("--recheck", nargs="+", metavar="DIR", help="re-check kept eval folders")
     ap.add_argument("--case", action="append", default=[])
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--keep", action="store_true", help="keep temp repos for inspection")
     a = ap.parse_args()
+    cases = json.loads((EVALS / "cases.json").read_text())["cases"]
+    if a.recheck:
+        return recheck(a.recheck, cases)
+    if not a.agent:
+        ap.error("--agent is required (or use --recheck)")
     if not shutil.which(a.agent):
         sys.exit(f"error: {a.agent} CLI not on PATH")
-    cases = json.loads((EVALS / "cases.json").read_text())["cases"]
     if a.case:
         cases = [c for c in cases if c["id"] in a.case]
     total = passed = 0
@@ -123,7 +162,11 @@ def main() -> int:
             repo, before = prepare(case)
             try:
                 r = subprocess.run(
-                    agent_cmd(a.agent, case["prompt"]), cwd=repo, capture_output=True, text=True, timeout=TIMEOUT
+                    agent_cmd(a.agent, case["prompt"], case.get("allow_bash", False)),
+                    cwd=repo,
+                    capture_output=True,
+                    text=True,
+                    timeout=TIMEOUT,
                 )
                 transcript = r.stdout + r.stderr
             except subprocess.TimeoutExpired:
