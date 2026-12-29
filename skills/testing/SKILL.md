@@ -5,7 +5,7 @@ description: Test strategy across stacks - what to test at which level (unit, in
 
 # Testing strategy
 
-Per-file rules (folders, Vitest/pytest style, mocking boundaries): path rules `testing-typescript` / `testing-python`, loaded with skills `typescript` / `python`. This skill decides what to test and where.
+Per-file rules (folders, Vitest/pytest style, mocking boundaries): path rules `testing-typescript` / `testing-python`, which load by file path when you touch test files. This skill decides what to test and where.
 
 ## Levels: most tests low, few high
 | Level | Tests | Speed / count | Tools |
@@ -16,6 +16,8 @@ Per-file rules (folders, Vitest/pytest style, mocking boundaries): path rules `t
 | Contract | API responses match the OpenAPI spec (skill `api-contract`); FE parses with the same schemas | per endpoint | Schemathesis (`uvx schemathesis run ./openapi.yaml --url http://localhost:8000`), Zod schemas in FE tests |
 | End-to-end | critical user journeys through the real UI + API | seconds, few (login, checkout, the money paths) | Playwright |
 | Accessibility | automated WCAG checks on key pages, plus keyboard paths in e2e | per page | `@axe-core/playwright` |
+
+Playwright, `@axe-core/playwright`, MSW and Schemathesis are dev-only: use what the project has; before adding one, say why the existing tools can't do the job (AGENTS.md).
 
 Pick the lowest level that can catch the bug. A rule tested in e2e that could be a unit test is slow and flaky.
 
@@ -35,7 +37,7 @@ Pick the lowest level that can catch the bug. A rule tested in e2e that could be
 test('orders page has no detectable WCAG A/AA violations', async ({ page }) => {
   await page.goto('/orders');
   await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible();
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(results.violations).toEqual([]);
 });
 ```
@@ -55,4 +57,4 @@ test('orders page has no detectable WCAG A/AA violations', async ({ page }) => {
 - Prefer a few mutation-style questions in review: "would this test fail if the condition were inverted?"
 
 ## In CI
-Unit + integration + component on every PR; contract and e2e on PR for the affected apps (or nightly if slow); fail the build on any test or a11y failure. Upload Playwright traces/reports on failure.
+Unit + integration + component on every PR; contract and e2e on every PR for the affected apps (move to nightly only when the suite is too slow to gate merges); fail the build on any test or a11y failure. Upload Playwright traces/reports on failure.

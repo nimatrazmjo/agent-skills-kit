@@ -94,7 +94,7 @@ def test_rerun_is_idempotent(monorepo: Path) -> None:
 
 def test_agent_tool_limits(monorepo: Path) -> None:
     sync(monorepo)
-    assert "tools: Read, Grep, Glob, Bash" in (monorepo / ".claude/agents/reviewer.md").read_text()
+    assert "tools: Read, Grep, Glob, Bash, Skill" in (monorepo / ".claude/agents/reviewer.md").read_text()
     assert 'tools: ["read", "search", "execute"]' in (monorepo / ".github/agents/reviewer.agent.md").read_text()
     ag = (monorepo / ".agents/agents/reviewer.md").read_text()
     assert "subagent: true" in ag and "edit_file" not in ag
@@ -196,3 +196,35 @@ def test_stale_stack_is_removed(monorepo: Path) -> None:
     assert "removed:" in out
     assert not (monorepo / ".claude/skills/terraform").exists()
     assert not (monorepo / ".claude/rules/terraform.md").exists()
+
+
+def test_claude_guard_hook_blocks_on_failure(monorepo: Path) -> None:
+    sync(monorepo)
+    cs = json.loads((monorepo / ".claude/settings.json").read_text())
+    assert cs["hooks"]["PreToolUse"][-1]["hooks"][0]["onFailure"] == "block"
+    assert "Bash(terraform test *)" in cs["permissions"]["ask"]
+
+
+def test_opentofu_installs_its_terraform_base(tmp_path: Path) -> None:
+    write(tmp_path, "infra/main.tofu", "terraform {}\n")
+    sync(tmp_path)
+    for rel in (
+        ".claude/skills/terraform/SKILL.md",
+        ".claude/skills/opentofu/SKILL.md",
+        ".claude/rules/terraform.md",
+    ):
+        assert (tmp_path / rel).is_file(), rel
+    assert (tmp_path / ".claude/rules/opentofu.md").is_file()
+
+
+def test_retired_code_review_skill_is_replaced(tmp_path: Path) -> None:
+    old = (
+        "---\nname: code-review\ndescription: Review a diff or a set of changes for correctness, security, "
+        "contract match, and stack conventions.\n---\n"
+    )
+    write(tmp_path, ".claude/skills/code-review/SKILL.md", old)
+    write(tmp_path, ".agents/skills/code-review/SKILL.md", "---\nname: code-review\n---\nmine\n")
+    sync(tmp_path)
+    assert not (tmp_path / ".claude/skills/code-review").exists()
+    assert (tmp_path / ".agents/skills/code-review/SKILL.md").is_file()  # user's own skill stays
+    assert (tmp_path / ".claude/skills/kit-review/SKILL.md").is_file()

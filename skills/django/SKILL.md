@@ -7,7 +7,7 @@ description: Django and Django REST Framework patterns — apps per domain, mode
 
 Folder layout (apps per domain; hexagonal for complex apps; tests in `tests/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
 
-**Builds on `python`** (3.12+, mypy --strict, ruff, uv, pytest). Load it too.
+**Builds on `python`** (mypy --strict, ruff, uv, pytest). Load it too.
 
 Check: `django` version, `djangorestframework`, `drf-spectacular`, `django-filter`, `pytest-django`, settings layout. Follow what exists.
 
@@ -16,7 +16,7 @@ Full tree and dependency rules: `references/structure.md`.
 One app per bounded domain. Custom `User` model from day one (`AUTH_USER_MODEL`).
 
 ## Typing specifics
-- Dev deps `django-stubs[compatible-mypy]` + `djangorestframework-stubs`; mypy plugins `mypy_django_plugin.main`, `mypy_drf_plugin.main`; `[tool.django-stubs] django_settings_module = "project.settings"`.
+- Dev deps `django-stubs[compatible-mypy]` + `djangorestframework-stubs`; mypy plugins `mypy_django_plugin.main`, `mypy_drf_plugin.main`; `[tool.django-stubs] django_settings_module = "config.settings.dev"`.
 - Typed services/selectors: `def list_orders(*, user: User) -> QuerySet[Order]:`; keyword-only args.
 - Request user typing: use a typed `AuthenticatedRequest`/helper instead of casting `request.user` everywhere.
 - Serializers: typed `validate_*` methods; return types on custom fields/methods.
@@ -29,9 +29,14 @@ One app per bounded domain. Custom `User` model from day one (`AUTH_USER_MODEL`)
 
 ## Services
 ```python
+@dataclass(frozen=True, slots=True)
+class OrderInput:
+    sku: str
+
+
 @transaction.atomic
-def create_order(*, user: User, data: dict[str, Any]) -> Order:  # data: serializer.validated_data
-    order = Order.objects.create(owner=user, **data)
+def create_order(*, user: User, data: OrderInput) -> Order:  # view builds it from validated_data
+    order = Order.objects.create(owner=user, sku=data.sku)
     ...
     return order
 ```
@@ -42,12 +47,23 @@ Keyword-only args; called from views, tasks, management commands alike.
 - Views thin: validate with serializer, call service, return output serializer.
 - `ModelViewSet` only when CRUD is truly standard; otherwise `GenericAPIView` / `APIView`.
 - Permissions on every view: `permission_classes` + object-level `has_object_permission`. Filter querysets by user (`get_queryset`) for ownership.
+- Unknown fields are silently ignored by serializers: reject them in `validate` (compare `self.initial_data` keys) per `backend-core`.
+- DRF >=3.18: `many=True` errors are a dict, not a list; handle in the exception handler.
 - Pagination and error handler (`EXCEPTION_HANDLER`) set globally in `REST_FRAMEWORK` settings to match `api-contract`.
 - OpenAPI via `drf-spectacular`; commit exported schema.
 
 ## Queries
 - `select_related` (FK/one-to-one) and `prefetch_related` (M2M/reverse) for every relation used by serializers. Check with `django-debug-toolbar` or `assertNumQueries`.
 - `.only()/.values()` for heavy reads; `F()` / `update()` for atomic counters; `bulk_create` for batches.
+
+## Security
+- `manage.py check --deploy` with prod settings in CI; `DEBUG=False`, `ALLOWED_HOSTS` explicit, secure cookies, HSTS.
+- Keep CSRF on for cookie auth. CORS: explicit origins. DRF `DEFAULT_PERMISSION_CLASSES = IsAuthenticated`; throttle auth and expensive views.
+- Django >=6.0: CSP via `SECURE_CSP` + CSP middleware.
+
+## Newer features (use only if the installed version has them)
+- 6.0: `django.tasks` (defines and enqueues; production needs a third-party backend/worker), `SECURE_CSP`.
+- 6.1: `QuerySet.fetch_mode(models.FETCH_PEERS | models.FETCH_RAISE)`, `models.DB_CASCADE` (database-level, skips signals), `MAILERS` replaces `EMAIL_*` (deprecated).
 
 ## Testing
 - pytest-django: `@pytest.mark.django_db`, factories (factory_boy if present), `APIClient` with `force_authenticate`.

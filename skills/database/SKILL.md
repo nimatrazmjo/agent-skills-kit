@@ -17,12 +17,15 @@ Rename = add new + backfill + switch reads + drop old, across releases. Never re
 | Change | Safe way |
 |---|---|
 | Add column | nullable, or `NOT NULL DEFAULT <constant>` (no table rewrite for a constant default) |
-| Add NOT NULL to existing column | add `CHECK (col IS NOT NULL) NOT VALID`, backfill, `VALIDATE CONSTRAINT`, then `SET NOT NULL` |
+| Add NOT NULL to existing column | add `CHECK (col IS NOT NULL) NOT VALID`, backfill, `VALIDATE CONSTRAINT`, then `SET NOT NULL`, then drop the `CHECK` |
+| Add UNIQUE constraint | `CREATE UNIQUE INDEX CONCURRENTLY`, then `ADD CONSTRAINT ... UNIQUE USING INDEX` |
 | Add foreign key | `NOT VALID` first, then `VALIDATE CONSTRAINT` in a separate step |
 | Add index | `CREATE INDEX CONCURRENTLY` (outside a transaction) |
 | Change column type | new column + backfill + switch; not `ALTER TYPE` on a big table |
 | Drop column / table | contract step only, after the code no longer uses it |
-Set `lock_timeout` (e.g. `SET lock_timeout = '5s'`) in migrations that take locks, so a blocked DDL fails fast instead of queueing every query behind it.
+Set `lock_timeout` (e.g. `SET lock_timeout = '5s'`) in migrations that take locks, so a blocked DDL fails fast instead of queueing every query behind it; retry with backoff.
+
+A failed `CREATE INDEX CONCURRENTLY` leaves an `INVALID` index (`pg_index.indisvalid = false`): `DROP INDEX CONCURRENTLY` it and create again.
 
 Framework syntax for non-transactional DDL:
 - Alembic: `with op.get_context().autocommit_block(): op.create_index(..., postgresql_concurrently=True)` (it commits the preceding transaction; use `transaction_per_migration`).

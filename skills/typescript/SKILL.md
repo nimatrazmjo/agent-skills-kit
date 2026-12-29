@@ -33,7 +33,7 @@ TypeScript version: use the one the project pins. When adding or upgrading it, p
 
 ## Type rules
 - **No `any`** (explicit or implicit). Unknown data is `unknown`, then narrowed or parsed.
-- **No `as` casts** except: `as const`, and right after runtime validation at a boundary. No non-null `!` except framework-required definite assignment (Nest DTO fields, Angular `viewChild.required` alternatives) — prefer real checks.
+- **No `as` casts** except: `as const`, and right after runtime validation at a boundary. No non-null `!`: use real checks. Only exception: definite-assignment `field!: T` where a framework fills it (Nest DTO fields).
 - No `@ts-ignore`; `@ts-expect-error` only with a reason comment and only in tests.
 - Prefer `type` aliases for unions/compositions, `interface` for extendable object contracts; be consistent per project.
 - Model states with **discriminated unions**, not optional-flag soup:
@@ -64,16 +64,20 @@ export type Env = z.infer<typeof Env>;
 ```js
 // eslint.config.mjs
 import js from '@eslint/js';
+import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
-export default tseslint.config(
+export default defineConfig(
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   ...tseslint.configs.stylisticTypeChecked,
+  // stylistic defaults to `interface` only; this kit allows both (Type rules)
+  { rules: { '@typescript-eslint/consistent-type-definitions': 'off' } },
   { languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } } },
   { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },
 );
 ```
 - Add framework plugins: angular-eslint (Angular), `eslint-plugin-react-hooks` + `eslint-plugin-jsx-a11y` (React).
+- ESLint major: keep the project's; before adding or upgrading check every plugin's peers (`npm view <plugin> peerDependencies`). In 2026-12 `eslint-plugin-jsx-a11y` 6.10.2 stops at ESLint 9 while ESLint is at 10: don't force the install, ask.
 - **Prettier** for formatting; `eslint-config-prettier` last so ESLint doesn't fight Prettier.
 - No rule disables without a reason comment (`// eslint-disable-next-line rule -- reason`).
 
@@ -82,7 +86,7 @@ export default tseslint.config(
 - Exact Node version in `.nvmrc` (`24.24.0`, never `24` or `lts/*`), the same as the Docker `node:<x.y.z>` tag and CI (`node-version-file: .nvmrc`); `engines.node` must allow it. Renovate updates them together.
 - **Vitest** for tests (Angular follows its configured builder). Tests in `test/unit|integration|e2e` (not co-located); set the runner `include` and `tsconfig.spec.json` accordingly.
 - Import boundaries enforced with `eslint-plugin-boundaries` (see skill `project-structure`). Type-level tests with `expectTypeOf` where types are the API.
-- Scripts expected in package.json: `typecheck` (`tsc --noEmit`), `lint`, `format`, `test`, `build`. Run all before "done".
+- Scripts expected in package.json: `typecheck` (`tsc --noEmit`; if the root tsconfig is solution-style, `"files": []` + `references`, that checks nothing: use `tsc -b` or `tsc --noEmit -p tsconfig.app.json` and the spec config), `lint`, `format`, `test`, `build`. Run all before "done".
 
 ## Built-ins before packages (team policy)
 Check this table (and `frontend-core` for HTML/CSS) before adding a package. If the project already has a package for the job, keep using it; never add a second one. Frontend runtime packages: ask first.
@@ -99,17 +103,7 @@ A built-in counts if it is Baseline widely available (web-features / MDN) or ins
 | Strings | `replaceAll`, `Intl.Segmenter` (graphemes, words) | lodash string helpers, grapheme-splitter |
 | Deferred promise | `Promise.withResolvers()` | p-defer |
 
-### Node (backend, scripts, tooling; team Node 24, checked against the Node 24 docs)
-| Need | Built-in (stable since) | Instead of |
-|---|---|---|
-| Load `.env` locally | `node --env-file=.env` / `process.loadEnvFile()` (24.10) | dotenv |
-| Restart on change | `node --watch` (22.0) | nodemon |
-| Small CLI flags | `util.parseArgs` | yargs, commander (keep them for large CLIs already using them) |
-| Colored terminal text | `util.styleText` (22.13) | chalk, kleur |
-| Find files | `fs.glob` / `fsPromises.glob` (24.0) | glob, fast-glob |
-| Copy / delete trees | `fsPromises.cp(src, dst, { recursive: true })` (22.3), `fsPromises.rm(p, { recursive: true, force: true })` | fs-extra, rimraf, ncp |
-| Hashing, random tokens | `node:crypto` (`createHash`, `randomBytes`, `randomUUID`) | md5, uuid |
-Not stable in Node 24 (ask first): `node:sqlite` (release candidate), test runner watch mode. Frameworks keep their own ways (Nest `ConfigModule` for env).
+Node (backend, scripts, tooling): before adding a package for `.env`, watch mode, CLI flags, colors, globbing, file trees or hashing, read `references/node-builtins.md`.
 
 Not widely available yet (Baseline "newly" in 2026-12): `Temporal`, `Intl.DurationFormat`. No browser use unless browserslist covers them; for heavy date math/time zones ask before adding a library. Tiny helpers (debounce, class-name join): write the few lines, no package.
 

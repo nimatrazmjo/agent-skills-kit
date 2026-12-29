@@ -7,7 +7,7 @@ One source of skills/rules for Claude Code, GitHub Copilot, OpenAI Codex, Google
 | Layer | Skills | Loaded |
 |---|---|---|
 | Global rules | `AGENTS.md` (incl. infra safety rule) | always (keep short) |
-| Process | `orchestrator`, `api-contract`, `code-review`, `project-structure`, `dev-workflow`, `debugging`, `testing` | on demand |
+| Process | `orchestrator`, `api-contract`, `kit-review`, `project-structure`, `dev-workflow`, `debugging`, `testing` | on demand |
 | Layer core | `frontend-core`, `backend-core` + `database`, `devops-core`, `devsecops`, `renovate` (version pinning) | with any stack of that layer |
 | Language | `typescript` (strict+, Zod, typescript-eslint, Prettier, pnpm, Vitest), `python` (3.12+, mypy --strict, ruff, uv, pytest) | with every framework of that language |
 | Frontend | `angular`, `react` | on demand, by description |
@@ -38,7 +38,7 @@ Why a language layer: Angular, React and NestJS share the same TypeScript rules,
 ### Version pinning (skill `renovate`)
 - Third-party images: exact tags (`node:24.24.0-slim`); never `latest` or major-only.
 - Own images: semver only (`api:1.4.2`); dev/staging get `1.5.0-rc.1`, prod gets the tested rc retagged `1.5.0`; each tag pushed once (registry tag immutability).
-- CI: pinned runner OS (`runs-on` / `vmImage: ubuntu-24.04`); actions at exact tags `@vX.Y.Z` (zizmor `unpinned-uses: ref-pin`); Azure tasks at full version.
+- CI: pinned runner OS (`runs-on` / `vmImage: ubuntu-24.04`); `actions/*` at exact tags `@vX.Y.Z`, third-party actions at full commit SHA with `# vX.Y.Z` comment (zizmor `unpinned-uses`); Azure tasks at full version.
 - Runtimes exact (`.nvmrc`, `.python-version`) and equal to the image tags.
 - Renovate PRs keep it all current: runtimes grouped, other minor/patch grouped, never automerged.
 

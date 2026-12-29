@@ -23,7 +23,7 @@ apps/web/ (or repo root)
         types.ts
         index.ts                    # public API of the feature (pages/routes only)
       customers/ ...
-    components/                     # shared presentational UI (design-system level), no feature imports
+    components/                     # shared presentational UI only (design-system level), no feature imports or feature logic
       ui/  layout/  form/           # ui/skeleton.tsx = shared loading primitive
     hooks/                          # shared generic hooks
     lib/                            # configured libraries: api client, query client, i18n

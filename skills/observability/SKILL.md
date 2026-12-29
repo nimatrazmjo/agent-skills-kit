@@ -9,7 +9,9 @@ description: Observability best practices — OpenTelemetry instrumentation (tra
 - **OpenTelemetry** SDK + auto-instrumentation for the language/framework (Node: `@opentelemetry/sdk-node` + auto-instrumentations; Python: `opentelemetry-distro` / `opentelemetry-instrument`; NestJS/FastAPI/Django via their instrumentation packages).
 - Export OTLP to an **OpenTelemetry Collector** (agent/gateway), not directly to a vendor; vendor choice stays in Collector config.
 - Configure with standard env vars: `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=prod,service.version=1.2.3`, `OTEL_EXPORTER_OTLP_ENDPOINT`.
-- Follow OTel **semantic conventions** for attribute names (`http.request.method`, `http.response.status_code`, `db.system`...).
+- Follow OTel **semantic conventions** for attribute names (`http.request.method`, `http.response.status_code`, `db.system.name`...).
+- Collector baseline: `memory_limiter` first, `batch` (or exporter batching), redaction of secrets/PII, health check, its own metrics scraped.
+- Sampling: set it on purpose. Head (parent-based ratio) in SDKs; tail sampling in a Collector gateway to keep errors and slow traces.
 - Propagate W3C `traceparent` across HTTP/messaging; FE (browser) can start traces too.
 
 ## Logs
@@ -25,7 +27,13 @@ description: Observability best practices — OpenTelemetry instrumentation (tra
 
 ## SLOs and alerting
 - Define SLIs from user-facing signals (availability = good/valid requests, latency = % under threshold) and SLO targets (e.g. 99.9% / 28d).
-- Alert on **error-budget burn rate** (multi-window, e.g. fast 1h/5m + slow 6h/30m), not on CPU or single errors.
+- Alert on **error-budget burn rate** (multi-window), not on CPU or single errors. Starting point (30d window, from the Google SRE workbook):
+
+| Burn rate | Long / short window | Action |
+|---|---|---|
+| 14.4x | 1h / 5m | page |
+| 6x | 6h / 30m | page |
+| 1x | 3d / 6h | ticket |
 - Every page-level alert: actionable, has runbook link, owner, severity. Non-urgent -> ticket, not page.
 
 ## Dashboards

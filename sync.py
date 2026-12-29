@@ -47,12 +47,16 @@ VERSION = tomllib.loads((SRC / "pyproject.toml").read_text())["project"]["versio
 CORE_SKILLS = [
     "orchestrator",
     "api-contract",
-    "code-review",
+    "kit-review",
     "project-structure",
     "dev-workflow",
     "debugging",
     "testing",
 ]
+# renamed or removed skills: old name -> text that identifies the kit's own copy (a user's skill stays)
+RETIRED_SKILLS = {
+    "code-review": "description: Review a diff or a set of changes for correctness, security, contract match",
+}
 LANG_STACKS = ["typescript", "python"]
 FE_STACKS = ["angular", "react"]
 BE_STACKS = ["nestjs", "fastapi", "django"]
@@ -363,7 +367,7 @@ HOOK_DIR = ".agents/hooks"
 OWN_HOOK = re.compile(r"\.agents/hooks/(guard|check)\.py")  # marks kit-installed hook commands
 GIT_ROOT = '"$(git rev-parse --show-toplevel)"'
 
-# Claude permission rules: a backstop if python3 is missing (a failing hook does not block).
+# Claude permission rules: a backstop for Claude Code versions that ignore the hook's onFailure.
 CLAUDE_PERMISSIONS = {
     "deny": [
         "Bash(git push --force *)",
@@ -374,8 +378,12 @@ CLAUDE_PERMISSIONS = {
     "ask": [
         f"Bash({t} {v} *)"
         for t, vs in {
-            "terraform": ["apply", "destroy", "import"],
-            "tofu": ["apply", "destroy", "import"],
+            "terraform": ["apply", "destroy", "import", "test", "refresh", "state rm", "state mv"],
+            "tofu": ["apply", "destroy", "import", "test", "refresh", "state rm", "state mv"],
+            "alembic": ["upgrade", "downgrade"],
+            "aws": ["secretsmanager get-secret-value"],
+            "az": ["keyvault secret show"],
+            "gcloud": ["secrets versions access"],
             "kubectl": ["apply", "create", "delete", "edit", "patch", "replace", "scale", "drain"],
             "helm": ["install", "upgrade", "uninstall", "rollback"],
             "docker": ["push"],
@@ -383,18 +391,25 @@ CLAUDE_PERMISSIONS = {
         }.items()
         for v in vs
     ]
-    + ["Bash(ansible-playbook *)"],
+    + ["Bash(ansible-playbook *)", "Bash(ansible-pull *)", "Bash(ansible *)"],
 }
 
 # Tool limits per agent. Codex custom agents cannot be limited (they inherit the parent's sandbox).
 AGENT_TOOLS: dict[str, dict[str, str]] = {
     "reviewer": {
-        "claude": "tools: Read, Grep, Glob, Bash",
+        "claude": "tools: Read, Grep, Glob, Bash, Skill",
         "copilot": 'tools: ["read", "search", "execute"]',
         "antigravity": "tools: [read_file, run_command, send_message]",
     },
 }
 ANTIGRAVITY_DEV_TOOLS = "tools: [read_file, edit_file, write_file, run_command, send_message]"
+
+
+def is_retired_skill(path: Path, marker: str) -> bool:
+    if path.is_symlink():
+        return Path(os.readlink(path)).parent == SRC / "skills"
+    skill = path / "SKILL.md"
+    return skill.is_file() and marker in skill.read_text(errors="ignore")
 
 
 def hook_cmd(script: str, fmt: str, root: str) -> str:
@@ -442,10 +457,11 @@ def merge_event_hooks(hooks: dict[str, object], wanted: dict[str, list[dict[str,
 
 
 def event_groups(fmt: str, root: str, pre: str, post: str) -> dict[str, list[dict[str, object]]]:
+    guard: dict[str, object] = {"type": "command", "command": hook_cmd("guard", fmt, root), "timeout": 10}
+    if fmt == "claude":
+        guard["onFailure"] = "block"  # crash, timeout or missing python3 must not let the command run
     return {
-        "PreToolUse": [
-            {"matcher": pre, "hooks": [{"type": "command", "command": hook_cmd("guard", fmt, root), "timeout": 10}]}
-        ],
+        "PreToolUse": [{"matcher": pre, "hooks": [guard]}],
         "PostToolUse": [
             {"matcher": post, "hooks": [{"type": "command", "command": hook_cmd("check", fmt, root), "timeout": 120}]}
         ],
@@ -601,6 +617,9 @@ def main() -> None:
         st.add("typescript")
     if st & PY_FRAMEWORKS:
         st.add("python")
+    if "opentofu" in st:  # the opentofu skill and rule only list differences from terraform
+        st.add("terraform")
+        evidence.setdefault("terraform", list(evidence.get("opentofu", [])))
     has_fe, has_be, has_ops = bool(st & set(FE_STACKS)), bool(st & set(BE_STACKS)), bool(st & set(OPS_STACKS))
 
     skills = CORE_SKILLS + [s for s in ALL_STACKS if s in st]
@@ -619,6 +638,11 @@ def main() -> None:
             if sk in skills:
                 io.copy_dir(SRC / "skills" / sk, dst)
             elif dst.exists() or dst.is_symlink():
+                io.rm(dst)
+                removed.append(f"{target}/{sk}")
+        for sk, marker in RETIRED_SKILLS.items():
+            dst = dest / target / sk
+            if is_retired_skill(dst, marker):
                 io.rm(dst)
                 removed.append(f"{target}/{sk}")
     print(f"skills: {' '.join(skills)}")

@@ -17,14 +17,18 @@ Manifests themselves follow `kubernetes` / `helm`. This skill covers delivery.
 ## Applications
 - **AppProject** per team: restrict `sourceRepos`, `destinations` (cluster + namespace), allowed cluster-scoped kinds. Never put apps in `default` project.
 - Few apps / bootstrap: **app-of-apps**. Many apps / many clusters / environments: **ApplicationSet** (git directory, list, cluster, matrix generators).
-- `targetRevision` pinned to a branch per env or tag/commit for prod; Helm charts pinned to chart version.
+- One directory per env on `main`, not a branch per env. `targetRevision: main`, or a tag/commit where prod must not follow `main`; never `HEAD` for prod. Helm charts pinned to chart version.
 - Sync policy (non-prod): `automated: { prune: true, selfHeal: true }`; prod: automated with prune after team agreement, or manual sync with approval.
 - `syncOptions`: `CreateNamespace=true` (if allowed), `ServerSideApply=true` for large CRDs, `PruneLast=true` when ordering matters.
 - Order with **sync waves** (`argocd.argoproj.io/sync-wave: "-1"`): namespaces/CRDs -> infra -> apps. Use `PreSync` hooks for DB migrations (Job with `hook-delete-policy`).
 - `ignoreDifferences` only for fields mutated by controllers (e.g. HPA-managed replicas), narrowly scoped.
 
+## Deletion and privilege
+- The app-of-apps root (or ApplicationSet) can create any Application: admin-only write access to its path. If an ApplicationSet templates `project`, only admins may control the generator source.
+- The `resources-finalizer.argocd.argoproj.io` finalizer makes deleting an Application delete its live resources. With ApplicationSets, set `syncPolicy.preserveResourcesOnDeletion: true` for prod, and check what `prune` or a generator change would remove before merging.
+
 ## Image updates
-Release CI commits the new semver tag to the config repo: `X.Y.Z-rc.N` to dev/staging, `X.Y.Z` (the retagged rc) to prod via reviewed PR. Or Argo CD Image Updater with git write-back and the `semver` strategy. Never `latest` or git-sha tags.
+Release CI commits the new semver tag to the config repo: `X.Y.Z-rc.N` to dev/staging, `X.Y.Z` (the retagged rc) to prod via reviewed PR. Or Argo CD Image Updater (1.x is configured with `ImageUpdater` resources, not the old Application annotations) with git write-back and the `semver` strategy. Never `latest` or git-sha tags.
 
 ## Secrets
 External Secrets Operator / Sealed Secrets / SOPS (via plugin). No plain Secrets in Git.

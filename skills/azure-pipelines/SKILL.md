@@ -5,7 +5,7 @@ description: Azure DevOps YAML pipelines — stages/jobs/steps, templates and ex
 
 # Azure Pipelines (YAML)
 
-CI folder layout: see `github-actions` skill `references/structure.md` (Azure section). Pinning policy + Renovate: skill `renovate`.
+CI folder layout: read `references/structure.md`. Pinning policy + Renovate: skill `renovate`.
 
 YAML pipelines only; no new Classic build/release pipelines.
 
@@ -14,7 +14,7 @@ YAML pipelines only; no new Classic build/release pipelines.
 trigger:
   branches: { include: [main] }
   paths: { include: [api/*] }
-pr:
+pr:            # GitHub / Bitbucket repos only; Azure Repos Git ignores it (use a build validation branch policy)
   branches: { include: [main] }
 pool: { vmImage: ubuntu-24.04 }   # pinned agent image, never ubuntu-latest
 stages:
@@ -22,11 +22,12 @@ stages:
   jobs:
   - job: build
     steps:
-    - template: templates/steps/node-build.yml
+    - template: .azure-pipelines/templates/steps/node-build.yml
     - publish: $(Build.ArtifactStagingDirectory)
       artifact: drop
 - stage: DeployDev
   dependsOn: Build
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
   jobs:
   - deployment: deploy
     environment: dev
@@ -36,7 +37,7 @@ stages:
           steps:
           - download: current
             artifact: drop
-          - template: templates/steps/deploy.yml
+          - template: .azure-pipelines/templates/steps/deploy.yml
             parameters: { env: dev }
 ```
 - Reuse with **templates** (steps/jobs/stages) and typed `parameters:`; central templates in a separate repo via `resources: repositories:` pinned to a release tag (`ref: refs/tags/v1.2.0`).
@@ -52,10 +53,13 @@ stages:
 - Pin every task to its **full version**: `- task: AzureCLI@2.x.y` (with `@2` alone, new minor versions arrive without review). Only versions that exist in your organization work: copy the `Version` line at the top of the task's log. Renovate proposes newer full versions (skill `renovate`).
 - Pin the agent image (`vmImage: ubuntu-24.04`). Renovate does not update `vmImage`: move to a new image on purpose (hosted image list in the Azure Pipelines docs).
 - Pin Marketplace extension versions; review extensions before install.
+- Script injection: `$(...)` macros are pasted into script text before it runs. Pass branch names, commit messages and parameters through `env:` and quote `"$VAR"`.
+- Fork PRs (GitHub repos): keep "make secrets available to builds of forks" off.
 - Limit job authorization scope to the current project; protect branches with build validation policies.
 
 ## Validate
-Run with "Validate"/preview in the UI or `az pipelines run` on a branch; template expansion errors show at queue time. Check expanded YAML in the run logs.
+Preview only (expands templates, runs nothing): the pipeline editor's "Validate", or REST `POST {org}/{project}/_apis/pipelines/{id}/preview?api-version=7.1` with `{"previewRun": true}`.
+`az pipelines run` is **not** validation: it queues a real run that can deploy; only with approval (see `devops-core`).
 
 ## Do not
 Classic release pipelines for new work · secrets in YAML or plain variables · service principal secrets when federation is available · deploy steps outside `deployment` jobs (no environment history/approvals) · unpinned template repo refs · `ubuntu-latest` · major-only task refs (`AzureCLI@2`).

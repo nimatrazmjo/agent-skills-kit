@@ -16,8 +16,9 @@ MUST
 - `for_each` with stable keys; typed + described variables with `validation`; `sensitive = true` for secrets.
 - `moved`/`import`/`removed` blocks instead of state commands; `prevent_destroy` on stateful resources.
 - Tags via `default_tags`/`local.tags`.
-- Validate: `terraform fmt -check -recursive`, `validate`, `tflint`, `checkov`/`trivy config`, `terraform test`, `plan -out`. Explain every destroy/replace.
+- Validate: `terraform fmt -check -recursive`, `validate`, `tflint`, `checkov`/`trivy config`, `plan -out`. Explain every destroy/replace.
 
 NEVER
+- `terraform test` without user approval unless every `run` is `command = plan` or providers are mocked (default creates real resources).
 - `apply`, `destroy`, `import`, `state rm/mv`, `-auto-approve` without user approval.
 - Local state for shared infra; secrets in tfvars/outputs; `count` over changing lists; `-target` as routine.

@@ -118,7 +118,7 @@ export class Skeleton {
 - Functional guards/resolvers (`CanActivateFn`), not class guards.
 
 ## Forms
-- v22: prefer Signal Forms for new forms. v21: typed Reactive Forms (`FormBuilder.nonNullable`). Not template-driven.
+- v22: prefer Signal Forms for new forms: `model = signal<NewOrder>({ email: '' })`, `orderForm = form(this.model, (p) => { required(p.email); email(p.email); })`, template `[formField]="orderForm.email"` (import `FormField`), errors from `orderForm.email().errors()`, send with `submit(orderForm, ...)`. v21: typed Reactive Forms (`FormBuilder.nonNullable`). Not template-driven.
 - Map backend field errors onto controls.
 - Pending submit: disabled button + label, never a spinner. Signal Forms: `[disabled]="orderForm().submitting()"`; Reactive Forms: a `saving` signal set around the request.
 ```html
@@ -126,6 +126,11 @@ export class Skeleton {
   @if (orderForm().submitting()) { Saving… } @else { Save }
 </button>
 ```
+
+## SSR (only if the project has `@angular/ssr`)
+- No `window`/`document`/`localStorage` during render: use `afterNextRender()` or an injected abstraction.
+- Keep hydration on (`provideClientHydration()`); direct DOM manipulation breaks it.
+- Never put per-user data in module-level state on the server.
 
 ## HTTP
 - `provideHttpClient(withInterceptors([authInterceptor, errorInterceptor]))` — functional interceptors. v22: no `withFetch()` (deprecated, fetch is the default).

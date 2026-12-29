@@ -14,7 +14,7 @@ MUST
 - `APIRouter` per feature; routers -> services -> repositories.
 - Pydantic v2 models for input/output (`XCreate`, `XUpdate`, `XOut`); `response_model` or typed return on every endpoint.
 - Dependencies via `Annotated[..., Depends(...)]`; typed dependency functions.
-- Async SQLAlchemy 2.0 (`Mapped[...]`, `select()`), `selectinload` for relations in responses; Alembic migration per model change.
+- Async SQLAlchemy 2.x (`Mapped[...]`, `select()`), `selectinload` for relations in responses; Alembic migration per model change.
 - `lifespan` for startup/shutdown; `pydantic-settings` for config; one exception handler mapping domain errors.
 - Tests with `dependency_overrides` and `httpx.AsyncClient(transport=ASGITransport(app=app))`.
 

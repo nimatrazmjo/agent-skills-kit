@@ -18,4 +18,5 @@ MUST
 
 NEVER
 - `tofu apply/destroy/import/state *` without user approval.
+- `tofu test` without user approval unless every `run` is `command = plan` or providers are mocked.
 - OpenTofu-only syntax in `.tf` files that Terraform still reads.

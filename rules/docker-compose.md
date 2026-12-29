@@ -10,8 +10,9 @@ description: Docker Compose hard rules.
 Details: load skill `docker-compose`.
 
 MUST
-- `docker compose` v2; exact image tags (`postgres:17.12`); `depends_on` with `condition: service_healthy` + `healthcheck` for DBs/brokers.
+- `docker compose` (not v1 `docker-compose`); exact image tags (`postgres:17.12`); `depends_on` with `condition: service_healthy` + `healthcheck` for DBs/brokers.
 - Config via `env_file: .env` (git-ignored) + committed `.env.example`; required vars as `${VAR:?msg}`.
+- Postgres volume: `/var/lib/postgresql` on 18+, `/var/lib/postgresql/data` on <= 17.
 - Named volumes for data; DB ports bound to `127.0.0.1`.
 - Validate with `docker compose config`.
 
