@@ -74,8 +74,22 @@ export default defineConfig(
   { rules: { '@typescript-eslint/consistent-type-definitions': 'off' } },
   { languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } } },
   { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },
+  // readability limits: new projects (see below)
+  {
+    rules: {
+      complexity: ['error', 10],
+      'max-depth': ['error', 3],
+      'no-nested-ternary': 'error',
+      '@typescript-eslint/max-params': ['error', { max: 4 }],
+      'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
+      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  { files: ['**/*.tsx'], rules: { 'max-lines-per-function': ['error', { max: 120, skipBlankLines: true, skipComments: true }] } },
+  { files: ['test/**', '**/*.spec.ts', '**/*.test.ts', '**/*.test.tsx'], rules: { 'max-lines-per-function': 'off' } },
 );
 ```
+- Readability limits go into **new** projects. In an existing project ask first: the post-edit hook lints whole files, so old violations would drag you into unrelated refactors. A justified exception (e.g. a DI constructor over 4 params) is a line disable with a reason.
 - Add framework plugins: angular-eslint (Angular), `eslint-plugin-react-hooks` + `eslint-plugin-jsx-a11y` (React).
 - ESLint major: keep the project's; before adding or upgrading check every plugin's peers (`npm view <plugin> peerDependencies`). In 2026-12 `eslint-plugin-jsx-a11y` 6.10.2 stops at ESLint 9 while ESLint is at 10: don't force the install, ask.
 - **Prettier** for formatting; `eslint-config-prettier` last so ESLint doesn't fight Prettier.

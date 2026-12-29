@@ -14,6 +14,7 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 - Package managers: pnpm (Node), uv (Python).
 - New files/folders: follow skill `project-structure` and the stack's `references/structure.md`. Ask before creating a new top-level folder.
 - Small diffs. No unrelated refactors.
+- Humans review this code: write the simplest clear solution; comments say why.
 - Dependencies, native first: language/stdlib, platform (browser/Node) APIs, framework built-ins, packages already in the project. Add a package only if none of these can do it reasonably, and say why. Frontend runtime packages: ask before installing. Tooling the skills require (Zod, ESLint, Prettier, Vitest, pytest, ruff, mypy) is not a new package.
 
 ## Quality gates (run before saying "done")
