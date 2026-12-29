@@ -6,7 +6,7 @@ description: Python language rules for every Python project (FastAPI, Django, sc
 # Python (typed)
 
 ## Project setup (uv)
-- `pyproject.toml` is the single config file. `requires-python`: new projects `">=3.14"` (newest supported Python the dependencies allow); existing projects keep theirs, never bump unasked.
+- `pyproject.toml` is the single config file. `requires-python`: new projects `">=3.14"`; existing projects keep theirs, never bump unasked. 3.15 is out, but the kit default stays 3.14 until the Docker/Renovate pins move with it; choose 3.15 only if the user asks and every dependency supports it.
 - **uv** manages Python, venv, and lock: `uv sync --locked` (CI), `uv add <pkg>`, `uv add --dev <pkg>`, `uv run <cmd>`. Commit `uv.lock` and `.python-version` with an exact version (`uv python pin 3.14.11`), the same as the Docker `python:<x.y.z>` tag; Renovate updates them together.
 - No `requirements.txt` as source of truth (export only if a tool needs it: `uv export`).
 - Layout: `src/<package>/` for libraries; app layout per framework skill.
@@ -31,8 +31,13 @@ disallow_any_explicit = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 plugins = ["pydantic.mypy"]            # Pydantic projects only
 # Django projects: plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
-# [tool.pydantic-mypy] init_typed, init_forbid_extra, warn_required_dynamic_aliases = true
-#                  [tool.django-stubs] django_settings_module = "config.settings.dev"
+# [tool.django-stubs]                  # Django projects
+# django_settings_module = "config.settings.dev"
+
+[tool.pydantic-mypy]                    # Pydantic projects only
+init_typed = true                       # else constructor argument types are not checked
+init_forbid_extra = true
+warn_required_dynamic_aliases = true
 ```
 
 ## Runtime boundaries
@@ -51,6 +56,7 @@ ignore = ["PLR0913"]
 max-complexity = 10
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "ANN", "PLR2004"]
+"**/migrations/**" = ["RUF012", "E501"]  # generated Django/Alembic files
 ```
 `ruff format` (formatter) + `ruff check --fix`. No black/isort/flake8 alongside ruff.
 
@@ -64,12 +70,14 @@ max-complexity = 10
 
 ## Tests
 - Tests in `tests/unit|integration|e2e` (mirroring the package), shared fixtures in `tests/conftest.py`.
-- Import boundaries enforced with `import-linter` contracts in `pyproject.toml` (see skill `project-structure`); run `uv run lint-imports` in CI.
+- Import boundaries: new projects `uv add --dev import-linter` plus contracts in `pyproject.toml` (see skill `project-structure`), `uv run lint-imports` in CI.
 - `pytest` (+ `pytest-asyncio` or anyio for async), fixtures over setup classes, `pytest.mark.parametrize`. Coverage via `pytest-cov`.
 - Tests are type-checked too (relaxed annotation rules only via ruff ignores).
 
 ## Commands before "done"
-`uv run ruff format --check .` · `uv run ruff check .` · `uv run mypy .` · `uv run lint-imports` · `uv run pytest`
+`uv run ruff format --check .` · `uv run ruff check .` · `uv run mypy .` · `uv run lint-imports` (only if contracts exist) · `uv run pytest`
+
+Existing repo: run only the tools it configures; require no new errors in touched files; never mass-fix or add config unasked. The config above is for new projects; PEP 695 / `type` syntax, ruff `target-version` and mypy `python_version` follow its `requires-python`.
 
 ## Standard library before packages (team policy)
 If the project already has a package for the job, keep it; never add a second one. Otherwise:

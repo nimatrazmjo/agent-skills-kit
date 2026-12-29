@@ -12,7 +12,10 @@ Folder layout (modular; hexagonal for complex modules; tests in `tests/`): read 
 Check pyproject: `fastapi`, `pydantic` major version (v2 assumed; if v1, stop and ask), ORM (`sqlalchemy`, `sqlmodel`, `tortoise`), `alembic`, `pydantic-settings`, test tools (`pytest`, `httpx`, `pytest-asyncio`/`anyio`).
 
 ## Structure
-Full tree and dependency rules: `references/structure.md`.
+Full tree and dependency rules: `references/structure.md`. It is for new projects and modules; an existing project keeps its layout (flat `app/` included).
+
+## Upgrading FastAPI
+Only when asked, or when behavior differs after an upgrade: read `references/upgrading.md`.
 
 ## Routers
 ```python
@@ -20,17 +23,18 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 UserDep = Annotated[User, Depends(get_current_user)]
 
 
-@router.post("", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED)
 async def create_order(body: OrderCreate, session: SessionDep, user: UserDep) -> OrderOut:
     return await service.create_order(session, user, body)
 ```
-- Always declare `response_model` (or return type) so output is filtered and documented.
+- Always declare the return type so output is filtered and documented; add `response_model` only when it differs from the annotation.
+- Return what you annotate: the service (or router) returns `OrderOut.model_validate(order)`, not the ORM object (mypy rejects it).
 - Dependencies via `Annotated[..., Depends(...)]` aliases.
 - `async def` endpoints only call async I/O. Blocking libs -> plain `def` endpoint (runs in threadpool) or `run_in_threadpool`.
 
 ## Typing specifics
 - mypy plugin `pydantic.mypy` (with `init_typed = true`, `init_forbid_extra = true`, `warn_required_dynamic_aliases = true` under `[tool.pydantic-mypy]`).
-- Every endpoint has a typed return annotation that matches `response_model`; every dependency function is typed; `Annotated[...]` aliases are module-level names.
+- Every endpoint has a typed return annotation; every dependency function is typed; `Annotated[...]` aliases are module-level names.
 - Services/repositories take and return typed models or ORM classes, never `dict[str, Any]`.
 - SQLAlchemy 2.x typed ORM (`Mapped[int]`, `Mapped[str | None]`) — mypy understands it natively.
 
@@ -52,7 +56,8 @@ async def get_session() -> AsyncIterator[AsyncSession]:
     async with SessionFactory() as session:
         yield session
 ```
-- `Mapped[...]` / `mapped_column` models; `select()` style queries; `AsyncSession` per request via dependency with `async with` / commit in service.
+- `Mapped[...]` / `mapped_column` models; `select()` style queries; `AsyncSession` per request via dependency with `async with`.
+- One commit owner per use case: the service function the router calls commits once. Repositories and functions called from other services/modules only `flush()`. Hexagonal: `application/` commits through a `UnitOfWork` port (it cannot see `AsyncSession`). Existing projects keep their transaction convention.
 - Eager-load with `selectinload` for relations in responses (async lazy loading raises).
 - Alembic migration for every model change (`alembic revision --autogenerate`, then review it).
 
@@ -64,13 +69,14 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 ## Security
 - Auth in a dependency (`OAuth2PasswordBearer`/`HTTPBearer`); verify JWT signature, `exp`, `iss`, `aud`, fixed `algorithms=[...]`. Passwords: argon2id or bcrypt.
 - `CORSMiddleware` with explicit origins (never `*` with credentials).
-- Size limits (FastAPI >=0.165): `FastAPI(max_body_size=...)` and form limits; on older versions limit at the proxy.
+- Size limits are unlimited by default, so set them: `FastAPI(max_body_size=...)` (>=0.164), form limits (>=0.165); older versions limit at the proxy.
 - Keep `strict_content_type` on (default since 0.132). Rate limit auth and expensive routes (proxy or middleware). Full list: skill `backend-core`.
 
 ## Testing
-- `app.dependency_overrides[get_session] = override` for test DB; `app.dependency_overrides[get_current_user]` for auth.
+- `app.dependency_overrides[get_session] = override` for test DB; `app.dependency_overrides[get_current_user]` for auth. Clear them in fixture teardown (`app.dependency_overrides.clear()`).
 - Async: `httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://test")`. Sync: `TestClient`.
-- Test DB via transaction rollback per test or a container.
+- `ASGITransport` does not run `lifespan`. Use `with TestClient(app)`, or `asgi-lifespan`'s `LifespanManager` for async (new dev dependency: ask first).
+- Test DB: container, or rollback per test. Services commit, so begin a transaction on one connection, override `get_session` with `AsyncSession(bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False)`, and roll the outer transaction back.
 
 ## Do not
 Untyped endpoints/deps · `dict` payloads instead of models · blocking calls inside `async def` · business logic in routers · returning ORM objects without response_model · Pydantic v1 APIs on v2 · `@app.on_event` · global session objects · `os.environ` scattered (use Settings).

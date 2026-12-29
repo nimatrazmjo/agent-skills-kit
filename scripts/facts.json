@@ -2,6 +2,7 @@
   "_doc": "Versions and support claims the skills state. scripts/check_freshness.py compares them with upstream weekly. After updating a skill, update 'stated' here.",
   "facts": [
     {"id": "node", "source": "eol:nodejs", "cycle": "24", "stated": "24.24.0", "files": ["skills/docker", "skills/devops-core", "skills/renovate", "rules/docker.md"]},
+    {"id": "python-supported", "source": "eol-supported:python", "stated": ["3.11", "3.12", "3.13", "3.14", "3.15"], "files": ["skills/python"]},
     {"id": "python", "source": "eol:python", "cycle": "3.14", "stated": "3.14.11", "files": ["skills/docker", "skills/python", "skills/renovate"]},
     {"id": "postgres", "source": "eol:postgresql", "cycle": "17", "stated": "17.12", "files": ["skills/docker-compose", "skills/renovate", "rules/docker-compose.md"]},
     {"id": "redis", "source": "eol:redis", "cycle": "7.4", "stated": "7.4.12", "files": ["skills/docker-compose", "skills/kubernetes"]},
