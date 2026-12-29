@@ -8,8 +8,7 @@ apps/backoffice/ (or repo root)
   config/                            # project package (instead of <project>/)
     settings/ base.py  dev.py  prod.py  test.py
     urls.py  asgi.py  wsgi.py
-  src/ (optional) or project root:
-  <project>/
+  <project>/                         # app packages live here
     core/                            # custom User model, base models, shared permissions, pagination, exception handler
     orders/                          # SIMPLE or MEDIUM app
       models.py  admin.py  apps.py  urls.py

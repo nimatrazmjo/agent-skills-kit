@@ -16,7 +16,7 @@ MUST
 - Response DTOs, never ORM entities. Domain errors mapped in one exception filter to the contract error shape.
 - Env validated with Zod in `ConfigModule.forRoot({ validate })`; typed `ConfigService<Env, true>`.
 - Auth via guards; authorization checked per resource.
-- Vitest with `unplugin-swc` (decorator metadata); e2e with real test DB.
+- Keep the project's test runner (Vitest needs `unplugin-swc` for decorator metadata); e2e with real test DB.
 
 NEVER
 - Business logic or ORM calls in controllers; `process.env` in services; `any` in DTOs/services.

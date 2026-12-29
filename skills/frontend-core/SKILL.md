@@ -1,6 +1,6 @@
 ---
 name: frontend-core
-description: Framework-neutral frontend rules (accessibility, state placement, API client, forms, errors, performance, testing). Use together with the angular or react skill for any UI work.
+description: Framework-neutral frontend rules — accessibility (WCAG 2.2 AA), loading/skeleton states, forms, errors, state placement, API client, frontend security (XSS, CSP, token storage), performance, testing. Use together with the angular or react skill for any UI work, including HTML, CSS/SCSS and component styling.
 ---
 
 # Frontend Core
@@ -58,7 +58,17 @@ Not widely available yet (Baseline "newly" in 2026-12): Popover API, anchor posi
 - Semantic HTML first (`button`, `a`, `label`, `nav`, `main`). ARIA only when no native element fits.
 - Every input has a label; errors linked with `aria-describedby`.
 - Keyboard: everything reachable and operable; visible focus; focus moved to dialogs and back.
-- Color contrast >= 4.5:1 for text.
+- Color contrast >= 4.5:1 for text; 3:1 for large text, UI controls and focus indicators.
+- WCAG 2.2: targets >= 24x24 CSS px; sticky headers/footers never hide the focused element; every drag action has a click alternative; don't ask to re-enter data already given; login allows paste and password managers.
+- Announce async results (`role="status"` / `aria-live="polite"`). On route change move focus to the new page's heading and update `<title>`.
+
+## Security
+- Never put untrusted data into HTML sinks (`innerHTML`, `dangerouslySetInnerHTML`, `bypassSecurityTrust*`). If rich HTML is required, sanitize it (ask before adding a sanitizer package).
+- Check the scheme of user-controlled URLs before `href`/`src`/redirect.
+- Session tokens in `HttpOnly; Secure; SameSite` cookies, not `localStorage`; cookie auth needs CSRF protection.
+- No secrets in the bundle: everything shipped to the browser is public (incl. `VITE_*`, `NEXT_PUBLIC_*`).
+- Strict CSP with nonces or hashes; Trusted Types where the browsers in scope support it.
+- UI checks are not authorization; the server enforces it.
 
 ## Performance
 - Lazy-load routes. Optimize images (sizes, lazy). Avoid large deps for small helpers.

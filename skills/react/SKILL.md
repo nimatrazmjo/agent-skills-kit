@@ -11,6 +11,12 @@ Folder layout (feature-based, Next.js variant, tests in `test/`): read `referenc
 
 First check package.json: `react` version, `next` (App Router if `app/` dir), React Compiler (`babel-plugin-react-compiler`), data lib (`@tanstack/react-query`, `swr`), form lib (`react-hook-form`), state lib (`zustand`, `redux`). Follow what the project already uses; if a data/form/state lib is missing, don't add it: use the native way below or ask. Built-ins before packages: tables in `typescript` + `frontend-core`. Use the newest stable API of that React version (table below).
 
+## Security floor (check before writing code)
+- RSC apps: `react-server-dom-*` >= 19.0.9 / 19.1.10 / 19.2.9 / 19.3.1 on its line (RCE, [GHSA-xqc2-xf4c-x3h3](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3)).
+- Next.js >= 15.5.29 / 16.4.5 on its line (RCE fixes Oct 2026, cache/cookie leaks Nov 2026).
+- These floors date from 2026-12: run `pnpm audit`, tell the user about anything below a patched version and propose the patch upgrade.
+- Never render user-controlled URLs without a scheme check (`https:`, `http:`, `mailto:`). More: `frontend-core` Security.
+
 ## Components
 - Function components with a named props type: `type OrderRowProps = { order: Order; onSelect: (id: OrderId) => void }`; `function OrderRow({ order, onSelect }: OrderRowProps)`. No `React.FC`.
 - Extend native elements with `ComponentProps<'button'>`; children as `ReactNode`; events typed (`ChangeEvent<HTMLInputElement>`); generic components (`function Select<T>(props: SelectProps<T>)`) instead of `any`.
@@ -48,13 +54,17 @@ export function useOrders(status: OrderStatus) {
 export function OrderList({ status }: { status: OrderStatus }) {
   const { data, isPending, isFetching, error } = useOrders(status);
   if (isPending) return <OrderListSkeleton rows={5} />; // no data for this key yet
-  if (error) return <ErrorBanner error={error} />;
+  if (!data) return <ErrorBanner error={error} />;
   if (!data.items.length) return <p>No orders</p>;
   // background refetch: keep the data on screen, mark busy (no skeleton)
+  // a failed refetch keeps `data` and sets `error`: show both
   return (
-    <ul aria-busy={isFetching}>
-      {data.items.map((o) => <li key={o.id}>{o.number}</li>)}
-    </ul>
+    <>
+      {error && <ErrorBanner error={error} />}
+      <ul aria-busy={isFetching}>
+        {data.items.map((o) => <li key={o.id}>{o.number}</li>)}
+      </ul>
+    </>
   );
 }
 
@@ -72,7 +82,9 @@ export function OrderListSkeleton({ rows }: { rows: number }) {
   );
 }
 ```
-Mutations: `useMutation` + `queryClient.invalidateQueries({ queryKey: ['orders'] })`. Suspense: `<Suspense fallback={<OrderListSkeleton rows={5} />}>`; wrap updates that would re-suspend shown content in `startTransition` (or `useDeferredValue`) so React keeps the old UI instead of the fallback.
+Mutations: `useMutation` + `queryClient.invalidateQueries({ queryKey: ['orders'] })`. Suspense: `<Suspense fallback={<OrderListSkeleton rows={5} />}>`. Page, filter and sort changes show the skeleton (`frontend-core`): key the boundary by them (`<Suspense key={status}>`), don't wrap them in `startTransition`/`useDeferredValue`. Use those only to refresh the same view while keeping it on screen.
+
+Errors: each feature route has an error boundary with a retry (Next.js: `error.tsx`).
 
 No query lib and no framework loader (ask before adding TanStack Query for caching/dedupe):
 ```tsx
@@ -102,35 +114,17 @@ export function useOrders(status: OrderStatus): Load<OrderPage> {
 ```
 Render with an exhaustive `switch (orders.status)`: `loading` -> skeleton, `error` -> banner, `ok` -> list.
 
-## Server vs Client Components (only with an RSC framework, e.g. Next.js App Router)
-Default is a Server Component. Add `'use client'` only where one of the right-column needs applies.
-
-| Server Component (default) | Client Component (`'use client'`) |
-|---|---|
-| Fetch data from DB/API close to the source | State and event handlers (`useState`, `onClick`, `onChange`) |
-| Use secrets, API keys, tokens | Effects / lifecycle (`useEffect`) |
-| Heavy libs used only to render (markdown, syntax highlight): they stay out of the JS bundle | Browser APIs (`window`, `localStorage`, `navigator`) |
-| Static content, SEO, fast first paint, streaming with `<Suspense>` | Custom hooks using the above; context providers; libs built on hooks/context (TanStack Query, react-hook-form, charts) |
-
-Boundary rules:
-- `'use client'` marks a module boundary: everything that file imports is client code too. Put it on interactive leaves (`SearchBox`, `AddToCartButton`), never on pages/layouts.
-- A client file never imports a Server Component; pass server content into client components as `children` or JSX props.
-- Server -> client props must be serializable: primitives, plain objects, arrays, `Map`/`Set`, `Date`, typed arrays, Promises (read with `use`), JSX, Server Functions. Not: other functions, class instances, unregistered symbols.
-- Server-only code (DB, secrets) starts with `import 'server-only'`.
-- Mutations: Server Functions (`'use server'`, a.k.a. Server Actions). They are reachable by direct POST: authenticate, authorize, parse input with Zod inside every one; return only what the UI needs.
-- Context providers: one client `providers.tsx`, rendered in the root layout around `children`.
-- Next.js loading UI: route-level `loading.tsx` returns the feature skeleton; finer parts get `<Suspense fallback={<Skeleton… />}>`. With `cacheComponents` on, request-time data must sit inside `<Suspense>` or `'use cache'`.
-
-Don't use Server Components when:
-- There is no RSC framework (Vite SPA, plain React Router SPA): everything is client; data via TanStack Query; no `'use client'` needed.
-- The widget is interactive most of the time (editor, canvas, drag and drop, live filters): make it a client component and give it initial data from a server parent.
+## Server vs Client Components
+Only with an RSC framework (e.g. Next.js App Router). Before writing or reviewing such code, read `references/rsc.md` (boundary table, serializable props, Server Functions, Next.js 16).
+- Server Components by default; `'use client'` only on interactive leaves.
+- Server Functions are public endpoints: authenticate, authorize, Zod-parse inside each.
 
 ## Stable APIs by React version (team policy: stable only)
 | Since | Use in new code |
 |---|---|
 | 19.0 | Actions: `<form action={fn}>`, `useActionState`, `useFormStatus`, `useOptimistic`; `use`; `ref` as a prop (no `forwardRef`); `<Context value>` as provider; `<title>`/`<meta>`/`<link>` in components |
 | 19.2 | `<Activity>` (hide UI but keep state), `useEffectEvent` (needs current `eslint-plugin-react-hooks`), `cacheSignal` (RSC) |
-| 19.3 | `<ViewTransition>`, `addTransitionType` (the browser View Transitions API is only Baseline newly available: check browserslist) |
+| 19.3 | `<ViewTransition>`, `addTransitionType`, Fragment refs (the browser View Transitions API is only Baseline newly available: check browserslist) |
 | Compiler 1.0 | `babel-plugin-react-compiler` stable: no manual memoization |
 
 Supported: React 19+ only (team policy). React 18 or older: stop, tell the user, and propose the upgrade path in the [React 19 upgrade guide](https://react.dev/blog/2024/04/25/react-19-upgrade-guide) (with Next.js: the matching Next.js upgrade guide); no new React 18-style code. Ask first before `unstable_*`/`experimental_*` APIs, `react@canary`/`@experimental` builds, or Next.js options under `experimental` in `next.config`. Don't rewrite working code to new APIs unless asked.
@@ -179,7 +173,7 @@ function SubmitButton() {
 
 ## Testing
 - Vitest + React Testing Library (+ `@testing-library/jest-dom` matchers): query by role/label, `userEvent`, assert visible output. MSW for HTTP.
-- Lint: typescript-eslint `strictTypeChecked` + `eslint-plugin-react-hooks` + `eslint-plugin-jsx-a11y`.
+- Lint: typescript-eslint `strictTypeChecked` + `eslint-plugin-react-hooks` + `eslint-plugin-jsx-a11y` (ESLint version: see `typescript` Lint).
 
 ## Do not
 Class components (new code) · fetch in `useEffect` when a query lib/framework loader exists · derived state in `useState` · `useEffect` chains · index keys on dynamic lists · spinners (use skeletons / disabled + label) · skeleton on refetch when data is already shown · `'use client'` on pages/layouts · functions or class instances as props from server to client · Server Functions without auth + Zod · `unstable_`/canary/experimental APIs without asking · packages for what the platform/framework does (tables in `typescript`/`frontend-core`) · adding react-hook-form, TanStack Query or a store lib without asking · `dangerouslySetInnerHTML` with user data · mutating state/props · `any` / `as` casts on props or API data · `React.FC` · `.jsx` files · disabling hooks lint.

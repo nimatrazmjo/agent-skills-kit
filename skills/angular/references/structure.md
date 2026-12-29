@@ -46,7 +46,7 @@ apps/web/ (or repo root)
 Rules
 - `features/*` never import other features; share via `shared/` (UI/utils) or `core/` (services), or promote to `packages/*`.
 - `shared/` never imports `core/` or `features/`. `core/` may import `shared/`.
-- Pages are the only components that inject feature stores/services; `ui/` components are pure.
+- Only pages and feature container components inject stores/services; `ui/` components are pure.
 - Feature routes in `<feature>.routes.ts`, lazy-loaded with `loadChildren`.
-- Tests live in `test/` (project decision); set `"skipTests": true` in `angular.json` schematics so the CLI doesn't generate co-located specs, and point the test builder/tsconfig.spec at `test/**`.
+- Tests live in `test/` (project decision); set `"skipTests": true` in `angular.json` schematics so the CLI doesn't generate co-located specs, and point both configs at `test/`. The `@angular/build:unit-test` `include` is relative to the project source root (`src/`), not the workspace: use `"include": ["../test/**/*.spec.ts"]` in `angular.json`; `tsconfig.spec.json` paths are relative to the tsconfig (`test/**/*.ts`). Run the tests once and check the file count is not zero.
 - Enforce boundaries with eslint-plugin-boundaries (see `project-structure` §5).

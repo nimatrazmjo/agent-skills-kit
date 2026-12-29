@@ -1,6 +1,6 @@
 ---
 name: backend-core
-description: Framework-neutral backend rules (layering, validation, errors, auth, data access, config, logging, testing). Use together with the nestjs, fastapi, or django skill for any backend work.
+description: Framework-neutral backend rules (layering, validation, errors, auth, data access, config, logging, testing). Use together with the nestjs, fastapi, or django skill for any backend work: endpoints, services, auth, permissions, database access, API security.
 ---
 
 # Backend Core
@@ -23,6 +23,15 @@ Framework-specific patterns are in `nestjs` / `fastapi` / `django`; language rul
 ## Auth
 - Authenticate in middleware/guard/dependency. Authorize per resource (ownership/role) in service or a dedicated policy, on every endpoint.
 
+## Security and resilience
+- CORS: explicit origin list; never `*` with credentials. CSRF protection when auth uses cookies.
+- Rate limit auth, password reset and expensive endpoints. Cap body, upload and page size.
+- Passwords: argon2id or bcrypt. Tokens: verify signature, expiry, issuer, audience; short-lived; revocable refresh.
+- Uploads: check size and type server-side; never use the client filename as a path.
+- Outbound calls: timeout on every one; retry only idempotent calls, with backoff. User-supplied URLs: allowlist, block private ranges (SSRF).
+- Retriable writes with side effects (payments, emails): idempotency key.
+- Graceful shutdown: stop accepting, finish in-flight, close pools.
+
 ## Data
 - Migrations for every schema change; never edit an applied migration.
 - Watch N+1: eager-load relations used in the response.
@@ -37,4 +46,4 @@ Framework-specific patterns are in `nestjs` / `fastapi` / `django`; language rul
 ## Testing
 - Unit: services with fake repositories.
 - Integration/e2e: real HTTP against the app with a real test DB (container or sqlite only if the ORM behaves the same).
-- One test per error path in the contract (400/401/403/404/409).
+- One test per error path in the contract (400 or 422 per framework, 401/403/404/409).

@@ -20,6 +20,7 @@ MUST
 - Forms: React 19 `<form action>` + `useActionState` + Zod (react-hook-form + `zodResolver` only if installed).
 - Loading UI = skeleton with the content's layout (`isPending`, `<Suspense fallback>`, `loading.tsx`); refetch keeps data + `aria-busy`; submit = disabled button + "Saving…"; uploads = `<progress>`.
 - Stable ids as `key`. Error and empty states for every request.
+- Patched React RSC / Next.js versions only (floors in skill `react` Security floor). Page/filter/sort change shows the skeleton.
 
 NEVER
 - Spinners. `'use client'` on pages/layouts.
