@@ -8,6 +8,7 @@ export default [{
   files: ['src/**/*.ts', 'src/**/*.tsx'],
   plugins: { boundaries },
   settings: {
+    'import/resolver': { typescript: { alwaysTryTypes: true } }, // without it TS imports are not checked
     'boundaries/elements': [
       { type: 'app',     pattern: 'src/app/*' , mode: 'file' },
       { type: 'core',    pattern: 'src/app/core/**' },
@@ -30,7 +31,52 @@ export default [{
   },
 }];
 ```
-Use the same mechanism for hexagonal layers (`domain` <- `application` <- `infrastructure`/`interface`).
+Needs dev dependency `eslint-import-resolver-typescript`: the default resolver does not resolve `.ts` imports or path aliases, so violations pass silently. After setup, add one forbidden import on purpose, confirm lint fails, remove it.
+
+NestJS (matches the nestjs skill's `references/structure.md`: simple and hexagonal modules):
+```js
+// eslint.config.mjs (excerpt)
+import tseslint from 'typescript-eslint';
+import boundaries from 'eslint-plugin-boundaries';
+const own = { module: '{{ from.element.captured.module }}' };
+const layer = (...type) => ({ element: { type, captured: own } });
+// other modules: their module file, service and ports only
+const publicApi = [
+  { element: { type: 'module', fileInternalPath: '*.{module,service}.ts' } },
+  { element: { type: 'application', fileInternalPath: 'ports/**' } },
+];
+const shared = { element: { type: 'shared' } };
+export default [{
+  files: ['src/**/*.ts'],
+  languageOptions: { parser: tseslint.parser },
+  plugins: { boundaries },
+  settings: {
+    'import/resolver': { typescript: { alwaysTryTypes: true } },
+    'boundaries/elements': [
+      ...['domain', 'application', 'infrastructure', 'interface'].map((type) => (
+        { type, pattern: `src/modules/*/${type}`, capture: ['module'] })),
+      { type: 'module', pattern: 'src/modules/*', capture: ['module'] },
+      { type: 'shared', pattern: 'src/{common,config,database}' },
+    ],
+  },
+  rules: {
+    'boundaries/dependencies': ['error', {
+      default: 'disallow',
+      policies: [
+        { from: { element: { type: 'module' } },         allow: { to: [layer('module', 'domain', 'application', 'infrastructure', 'interface'), shared, ...publicApi] } },
+        { from: { element: { type: 'domain' } },         allow: { to: layer('domain') } },
+        { from: { element: { type: 'application' } },    allow: { to: [layer('domain', 'application'), ...publicApi] } },
+        { from: { element: { type: 'infrastructure' } }, allow: { to: [layer('domain', 'application', 'infrastructure'), shared, ...publicApi] } },
+        { from: { element: { type: 'interface' } },      allow: { to: [layer('application', 'interface'), shared] } },
+        { from: shared,                                  allow: { to: shared } },
+      ],
+    }],
+  },
+}, {
+  files: ['src/modules/*/domain/**/*.ts'],
+  rules: { 'no-restricted-imports': ['error', { patterns: ['@nestjs/*', '@prisma/*', 'typeorm', 'class-validator'] }] },
+}];
+```
 
 Python — `import-linter` in `pyproject.toml`, run in CI (`uv run lint-imports`):
 ```toml

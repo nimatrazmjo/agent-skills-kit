@@ -7,17 +7,23 @@ description: Test strategy across stacks - what to test at which level (unit, in
 
 Per-file rules (folders, Vitest/pytest style, mocking boundaries): path rules `testing-typescript` / `testing-python`, which load by file path when you touch test files. This skill decides what to test and where.
 
+**A failing test means fix the code.** Never loosen assertions, edit expected values, update snapshots, mock the failing part, skip or raise timeouts without stating why the intended behaviour changed.
+
+Existing project: keep its runner, layout and test location.
+
 ## Levels: most tests low, few high
 | Level | Tests | Speed / count | Tools |
 |---|---|---|---|
 | Unit | pure logic: domain rules, mappers, validators, reducers, pipes | ms, many | Vitest, pytest |
 | Integration | one service with its real DB, real HTTP layer, real framework wiring | 10-100 ms, per endpoint and error path | supertest / Nest testing module, `httpx.AsyncClient`, Django `APIClient`, test DB container |
 | Component (FE) | a component with its template, inputs, user events, mocked network (MSW) | fast, per state (loading skeleton, error, empty, data) | Testing Library, Angular TestBed |
-| Contract | API responses match the OpenAPI spec (skill `api-contract`); FE parses with the same schemas | per endpoint | Schemathesis (`uvx schemathesis run ./openapi.yaml --url http://localhost:8000`), Zod schemas in FE tests |
+| Contract | API responses match the OpenAPI spec (skill `api-contract`); FE parses with the same schemas | per endpoint | Schemathesis (`uvx schemathesis run ./openapi.yaml --url http://localhost:8000 -H "Authorization: Bearer $TOKEN"`), Zod schemas in FE tests |
 | End-to-end | critical user journeys through the real UI + API | seconds, few (login, checkout, the money paths) | Playwright |
 | Accessibility | automated WCAG checks on key pages, plus keyboard paths in e2e | per page | `@axe-core/playwright` |
 
 Playwright, `@axe-core/playwright`, MSW and Schemathesis are dev-only: use what the project has; before adding one, say why the existing tools can't do the job (AGENTS.md).
+
+Schemathesis sends generated writes (POST/PUT/DELETE): only against a local or CI app with a disposable seeded DB, never shared or production. Without the auth header, protected endpoints mostly just return 401.
 
 Pick the lowest level that can catch the bug. A rule tested in e2e that could be a unit test is slow and flaky.
 
@@ -28,10 +34,12 @@ Pick the lowest level that can catch the bug. A rule tested in e2e that could be
 - A regression test for each bug fixed (skill `debugging`).
 
 ## E2E and accessibility (Playwright)
-- Location: `test/e2e/` (or `e2e/` app in a monorepo). Run against a built app with a seeded test DB; never against shared or production data.
+- Location: `test/e2e/` (TS), `tests/e2e/` (Python), or an `e2e/` app in a monorepo. NestJS `test/e2e/*.e2e-spec.ts` (supertest, no browser) counts as Integration above, not Playwright. Run against a built app with a seeded test DB; never against shared or production data.
 - Select by role, label and text (`getByRole`, `getByLabel`); no CSS/XPath selectors tied to markup.
 - Wait on UI state with web-first assertions (`await expect(locator).toBeVisible()`), never fixed sleeps.
 - Each test creates its own data (API call or seed helper) and does not depend on another test.
+- Auth: log in once in a setup project and reuse `storageState`; gitignore `playwright/.auth/`. Tests that change server state: one account per parallel worker.
+- Traces: `trace: 'retain-on-failure'` (default is off; `'on-first-retry'` needs retries). Traces and reports hold tokens and cookies: test accounts only, short artifact retention.
 - Accessibility check on every key page:
 ```ts
 test('orders page has no detectable WCAG A/AA violations', async ({ page }) => {
@@ -54,7 +62,7 @@ test('orders page has no detectable WCAG A/AA violations', async ({ page }) => {
 
 ## Coverage
 - Coverage shows untested code; it is not a goal. Review that changed lines are covered and that assertions check results.
-- Prefer a few mutation-style questions in review: "would this test fail if the condition were inverted?"
+- For each new test, break or invert the behaviour once, confirm the test fails, then restore.
 
 ## In CI
 Unit + integration + component on every PR; contract and e2e on every PR for the affected apps (move to nightly only when the suite is too slow to gate merges); fail the build on any test or a11y failure. Upload Playwright traces/reports on failure.

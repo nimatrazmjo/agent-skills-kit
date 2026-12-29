@@ -7,6 +7,8 @@ description: Repository and folder layout decisions — pnpm-workspace monorepo 
 
 Per-stack folder layouts live in each stack skill's `references/structure.md` (angular, react, nestjs, fastapi, django, terraform, kubernetes, helm, ansible, argocd, github-actions). This skill covers the repository level and shared conventions.
 
+**Existing repo: follow its layout, naming and test location.** Never move files or create a parallel `test/` tree unasked. What follows is the default for new projects.
+
 ## 1. Monorepo (pnpm workspaces)
 ```
 repo/
@@ -60,13 +62,14 @@ The backend repo owns the contract; the frontend pins a version of it.
 - Organize by **feature/domain**, not by technical type (no top-level `components/`, `services/`, `models/` folders spanning all features). Exception: a shared folder for generic cross-feature UI/utilities with no domain logic (see the stack's `references/structure.md`).
 - Barrel files (`index.ts`): only as a package/feature public API; never re-export everything in deep folders.
 
-## 4. Tests (separate folders everywhere)
+## 4. Tests (separate folders)
+New projects only; an existing repo's test location wins (e.g. co-located `*.spec.ts`).
 - TS: `test/unit/` mirrors `src/` (`src/app/features/orders/data/orders-api.ts` -> `test/unit/app/features/orders/data/orders-api.spec.ts`), `test/integration/`, `test/e2e/`. Configure the runner `include` and a `tsconfig.spec.json` for `test/**`.
 - Python: `tests/unit/` mirrors the package, `tests/integration/`, `tests/e2e/`, shared fixtures in `tests/conftest.py`.
 - Test helpers/factories: `test/support/` (TS), `tests/factories/` (Python). Production code never imports from test folders.
 
 ## 5. Import boundaries (lint-enforced)
-TS: `eslint-plugin-boundaries`. Python: `import-linter` (`uv run lint-imports` in CI). Cross-feature needs go through a public API (a service/port exposed by the owning module), events, or `shared`/`core`, never deep imports. Configs for Angular, React, FastAPI and Django: [references/boundaries.md](references/boundaries.md), read only when setting up or changing boundary rules.
+TS: `eslint-plugin-boundaries`. Python: `import-linter` (`uv run lint-imports` in CI). Cross-feature needs go through a public API (a service/port exposed by the owning module), events, or `shared`/`core`, never deep imports. Configs for Angular, React, NestJS, FastAPI and Django: [references/boundaries.md](references/boundaries.md), read only when setting up or changing boundary rules.
 
 ## 6. When adding something new — decision order
 1. Belongs to one feature/domain? -> inside that feature folder.

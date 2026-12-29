@@ -7,6 +7,10 @@ description: Plan and coordinate a task that spans more than one layer or projec
 
 You coordinate. You do not write large amounts of layer code yourself; you delegate to a specialist (subagent) or run a focused phase with the right stack skill loaded.
 
+**Resume first**: a matching plan in `.agents/plans/` => read it and continue from its Status; don't re-plan.
+
+**Fast path**: small non-breaking cross-layer change (about 3 files): inline plan, user approval, do the layers one after another yourself; no plan file, no subagents. Branch rules, contract check, verify and report (steps 6-7, self-review with `kit-review`) still apply.
+
 ## 1. Clarify (never guess)
 Ask the user, in one batch, anything missing:
 - Acceptance criteria / user-visible behaviour
@@ -30,7 +34,7 @@ Order: **contract -> backend + frontend -> devops -> review**. Backend and front
 ```
 Task: <feature>
 Acceptance criteria: [...]
-Contract: <endpoints / events / types>   (skill: api-contract)
+Contract: <endpoints / events / types; code-first or contract-first>   (skill: api-contract)
 BE tasks: [...]                          (skill: <be-stack>, <language>, backend-core)
 FE tasks: [...]                          (skill: <fe-stack>, typescript, frontend-core)
 Ops tasks: [...]                         (skill: devops-core, devsecops, renovate, <tools>)
@@ -44,14 +48,18 @@ Open questions: [...]
 For every new file/module in the plan, name its folder using `project-structure` and the stack's `references/structure.md` (and whether a backend module is simple or hexagonal).
 
 ## 4. Contract first
-Use `api-contract`. The contract file (OpenAPI / shared types) is the single source of truth. FE and BE both code against it; FE may mock it until BE is done.
+Use `api-contract`. Follow the project's existing flow; FE and BE code against the agreed shapes, and FE may mock them until BE is done.
+- **Contract-first** (default for new APIs): write the spec / shared types now; it is the source of truth.
+- **Code-first** (project already generates the spec, e.g. NestJS, FastAPI, drf-spectacular): the new spec does not exist before BE. Draft the shapes by hand (in the plan or a draft file, not over the exported spec) and get them approved. The BE delegate implements and re-exports the spec (never hand-edited). Then diff it against the draft (paths, fields, status codes), regenerate the FE client and type-check; send mismatches back to the owner.
 
 ## 5. Delegate
+Before the first delegate (delegates cannot): `git status --short` (keep the user's uncommitted changes) and be on a task branch, never the default branch (skill `dev-workflow`, Branch).
+
 Give each delegate: the plan file path and its slice, the contract path, the stack + version, the files it owns, and "done = lint + type-check + tests pass, with the command output in your report". Delegates follow `dev-workflow` in delegate mode (test first, small steps); migrations follow `database`; test levels follow `testing`.
 
 **Delegate mode** (put this in every brief): no branch, commit, push or PR; no questions to the user; on a blocker or a needed decision, stop and return it to the orchestrator.
 
-**Isolation**: parallel delegates need disjoint file ownership. Give root `package.json`, lock files and `packages/*` to one owner only, or run sequentially (or use one git worktree per delegate).
+**Isolation**: parallel delegates need disjoint file ownership. Give root `package.json`, lock files and `packages/*` to one owner only, or run sequentially. Delegates share the working tree: a separate git worktree would miss the uncommitted plan, contract and changes, and delegates cannot commit.
 
 | Tool | How to delegate |
 |---|---|
@@ -60,10 +68,12 @@ Give each delegate: the plan file path and its slice, the contract path, the sta
 | Codex | Custom agents `backend-dev`, `frontend-dev`, `devops-dev`, `reviewer` (in `.codex/agents/`): ask Codex to spawn them per phase. Without subagents: sequential phases, loading that phase's skills. |
 | Antigravity | Subagents in `.agents/agents/` (invoked with `invoke_subagent`; the reviewer has read and run tools only). Or sequential phases. |
 
+Named agents not installed (e.g. skills-only install): spawn a generic subagent with the brief above plus the role and its skills, or run sequential phases; review with `kit-review`.
+
 Rules for delegates:
 - One owner per file. FE delegate never edits BE files and vice versa. `devops-dev` owns Dockerfiles, IaC, manifests, pipelines; app code changes it needs (env vars, health endpoint, ports) go back to the BE/FE delegate.
 - No delegate applies changes to a real environment. The orchestrator collects those commands and asks the user (see `devops-core`).
-- A delegate that finds a contract problem stops and reports; only the orchestrator changes the contract.
+- A delegate that finds a contract problem stops and reports; only the orchestrator changes the agreed contract (code-first: the BE delegate re-exports the spec from code and reports any difference from the draft).
 
 ## 6. Integrate and verify
 - Trust evidence, not reports: a delegate's "tests pass" needs the command and its output. Re-run the build, lint and tests yourself before calling a phase done, and tick it in the plan file.
@@ -74,3 +84,4 @@ Rules for delegates:
 
 ## 7. Report
 Short: what changed per project, commands run + result, open questions / follow-ups. For separate repos: one section per repo.
+PRs (when asked) follow skill `dev-workflow`: keep under its size limit, else split in order contract -> BE -> FE; state migration/deploy order and rollback.
