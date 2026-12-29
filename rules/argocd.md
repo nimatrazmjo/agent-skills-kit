@@ -11,9 +11,9 @@ Details: load skills `argocd` + `kubernetes` + `devops-core` + `devsecops`; pinn
 
 MUST
 - Follow the GitOps layout in skill `argocd` `references/structure.md`.
-- Config repo separate from app source; Git is the source of truth.
-- Apps in a team `AppProject` with restricted `sourceRepos`/`destinations`.
-- One directory per env on `main` (no branch per env); prod may pin a tag/commit; sync waves for ordering; `PreSync` hooks for migrations.
+- Config repo separate from app source (or a dir with its own write access); Git is the source of truth.
+- Apps in a team `AppProject` with restricted `sourceRepos`/`destinations` (no `argocd` namespace, no wildcards).
+- One directory per env on `main` (no branch per env); prod may pin a tag/commit; sync waves order within one app (across apps: see skill); `PreSync` hooks for migrations.
 - Secrets via External/Sealed Secrets/SOPS; image updates by committing the semver tag (rc to dev/staging, final to prod via PR).
 - Validate: render + `kubeconform`, `argocd app diff`.
 

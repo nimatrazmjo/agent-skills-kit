@@ -23,7 +23,8 @@ One version per runtime: `.nvmrc` = every `node:<x.y.z>` image = CI; `.python-ve
 
 ## Look up a version (never invent)
 - Action: `gh release view -R <owner/repo> --json tagName`; SHA: `gh api repos/<owner/repo>/commits/<tag> --jq .sha`
-- Image tag exists: `docker buildx imagetools inspect node:24.24.0-slim`
+- Newest releases: `gh release list -R <owner/repo>`; `npm view pnpm version`; image tags `crane ls <repo>`, or Docker Hub `curl -s 'https://hub.docker.com/v2/repositories/library/node/tags?page_size=100&name=-slim'`
+- Image tag exists (confirms, doesn't discover): `docker buildx imagetools inspect node:24.24.0-slim`
 - Azure task: the `Version` line at the top of the task's log in a pipeline run.
 - Or run Renovate locally (below) and read what it proposes.
 
@@ -38,7 +39,7 @@ One version per runtime: `.nvmrc` = every `node:<x.y.z>` image = CI; `.python-ve
 ```json
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":semanticCommits", "group:allNonMajor"],
+  "extends": ["config:recommended", ":semanticCommits"],
   "minimumReleaseAge": "3 days",
   "azure-pipelines": { "enabled": true },
   "kubernetes": { "managerFilePatterns": ["/(^|/)k8s/.+\\.ya?ml$/"] },
@@ -46,18 +47,30 @@ One version per runtime: `.nvmrc` = every `node:<x.y.z>` image = CI; `.python-ve
   "gitlabci": { "managerFilePatterns": ["/(^|/)\\.gitlab/ci/.+\\.ya?ml$/"] },
   "helm-values": { "managerFilePatterns": ["/(^|/)values-[^/]+\\.ya?ml$/"] },
   "packageRules": [
+    { "matchManagers": ["npm", "pep621"], "matchUpdateTypes": ["minor", "patch"], "matchCurrentVersion": "!/^0\\./", "groupName": "app dependencies" },
+    { "matchManagers": ["dockerfile", "docker-compose", "kubernetes", "helm-values", "kustomize", "argocd"], "matchUpdateTypes": ["minor", "patch"], "matchCurrentVersion": "!/^0\\./", "groupName": "infra images" },
     { "matchManagers": ["github-actions"], "matchDepTypes": ["action"], "matchPackageNames": ["!actions/**"], "pinDigests": true },
     { "matchPackageNames": ["node"], "groupName": "node" },
     { "matchPackageNames": ["python"], "groupName": "python" },
     { "matchPackageNames": ["pnpm", "ghcr.io/pnpm/pnpm"], "groupName": "pnpm" },
     { "matchDatasources": ["docker"], "matchPackageNames": ["ghcr.io/pnpm/pnpm"], "overrideDatasource": "npm", "overridePackageName": "pnpm" },
+    { "matchPackageNames": ["astral-sh/uv", "ghcr.io/astral-sh/uv"], "groupName": "uv" },
+    { "matchDatasources": ["docker"], "matchPackageNames": ["ghcr.io/astral-sh/uv"], "matchCurrentValue": "/^\\d+\\.\\d+\\.\\d+$/", "overrideDatasource": "github-releases", "overridePackageName": "astral-sh/uv" },
+    { "matchDatasources": ["docker"], "matchPackageNames": ["ghcr.io/**", "quay.io/**", "mcr.microsoft.com/**", "public.ecr.aws/**", "/\\.dkr\\.ecr\\./", "registry.gitlab.com/**"], "minimumReleaseAgeBehaviour": "timestamp-optional" },
+    { "matchDatasources": ["azure-pipelines-tasks"], "minimumReleaseAgeBehaviour": "timestamp-optional" },
+    { "matchDatasources": ["docker"], "matchPackageNames": ["postgres", "mysql", "mariadb", "mongo"], "matchUpdateTypes": ["major"], "dependencyDashboardApproval": true },
+    { "matchPackageNames": ["@types/node"], "matchUpdateTypes": ["major"], "dependencyDashboardApproval": true },
     { "matchDatasources": ["docker"], "matchPackageNames": ["<registry>/<org>/**"], "enabled": false }
   ]
 }
 ```
 Why each part:
-- `config:recommended` (includes the Dependency Dashboard issue). `:semanticCommits` gives `chore(deps): ...` Conventional Commits. `group:allNonMajor` puts all minor/patch updates in one PR; each major gets its own PR.
-- `minimumReleaseAge`: wait 3 days before proposing a release, so a compromised one can be pulled first. Vulnerability fix PRs skip the wait.
+- `config:recommended` (includes the Dependency Dashboard issue). `:semanticCommits` gives `chore(deps): ...` Conventional Commits. Grouping: app deps and infra images get one minor/patch PR each; 0.x (breaking on minor: FastAPI, uv) and majors stay separate. An existing repo keeps its grouping unless asked.
+- `minimumReleaseAge`: wait 3 days before proposing a release, so a compromised one can be pulled first. Vulnerability fix PRs skip the wait; they need GitHub Dependabot alerts enabled. On GitLab/Azure the alternative is `osvVulnerabilityAlerts` (experimental, direct dependencies only apart from uv): ask before enabling.
+- `timestamp-optional`: Renovate 42+ holds releases that have no timestamp forever (GHCR, Quay, ECR, MCR and other non-Docker Hub registries; Azure tasks), listed under "Pending Status Checks" on the Dashboard. These rules raise them without the age check, so review them with that in mind. Add any other such registry the repo uses.
+- Image digests: Renovate updates digests already pinned. To have it add them (skill `docker`), extend `docker:pinDigests`; ask first, it touches every image.
+- Database image majors wait for Dashboard approval (they need a data migration). Approve a `@types/node` major only with the matching `.nvmrc` major.
+- uv: the plain `ghcr.io/astral-sh/uv:<x.y.z>` image is looked up on GitHub releases so it moves with setup-uv `version`.
 - The `pinDigests` rule turns third-party action tags into SHA + comment and keeps both updated; `actions/*` stay tags.
 - Runtime groups: `.nvmrc` + every `node` image, `.python-version` + every `python` image, `packageManager` + the pnpm image change in one PR, so the versions stay equal.
 - The pnpm image is looked up on npm: pnpm publishes image tags before npm's `latest` moves, so without this rule the image and `packageManager` drift apart.

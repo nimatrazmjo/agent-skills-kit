@@ -15,13 +15,15 @@ Manifests themselves follow `kubernetes` / `helm`. This skill covers delivery.
 - Git is the source of truth: no `kubectl apply`/`edit` to managed resources (selfHeal will revert, and drift hides changes).
 
 ## Applications
-- **AppProject** per team: restrict `sourceRepos`, `destinations` (cluster + namespace), allowed cluster-scoped kinds. Never put apps in `default` project.
+- **AppProject** per team: restrict `sourceRepos`, `destinations` (cluster + namespace), allowed cluster-scoped kinds. Never put apps in `default` project. A team project must not allow the `argocd` namespace or wildcard destinations (creating Applications there is admin escalation).
+- Restrict RBAC (`argocd-rbac-cm`, least privilege) and, once SSO works, disable the local `admin` user (ask first).
 - Few apps / bootstrap: **app-of-apps**. Many apps / many clusters / environments: **ApplicationSet** (git directory, list, cluster, matrix generators).
 - One directory per env on `main`, not a branch per env. `targetRevision: main`, or a tag/commit where prod must not follow `main`; never `HEAD` for prod. Helm charts pinned to chart version.
 - Sync policy (non-prod): `automated: { prune: true, selfHeal: true }`; prod: automated with prune after team agreement, or manual sync with approval.
 - `syncOptions`: `CreateNamespace=true` (if allowed), `ServerSideApply=true` for large CRDs, `PruneLast=true` when ordering matters.
-- Order with **sync waves** (`argocd.argoproj.io/sync-wave: "-1"`): namespaces/CRDs -> infra -> apps. Use `PreSync` hooks for DB migrations (Job with `hook-delete-policy`).
-- `ignoreDifferences` only for fields mutated by controllers (e.g. HPA-managed replicas), narrowly scoped.
+- **Sync waves** (`argocd.argoproj.io/sync-wave: "-1"`) order resources inside one Application: namespaces/CRDs -> infra -> apps. Across Applications: app-of-apps needs the Application health check restored in `argocd-cm` (else waves don't wait); ApplicationSet-generated apps ignore waves (use `RollingSync` progressive syncs, Beta, which disables their auto-sync). See `references/structure.md`.
+- `PreSync` hooks for DB migrations (Job with `hook-delete-policy`). PreSync can't use a Secret/ConfigMap/ServiceAccount first created during Sync: create it earlier (PreSync with a lower wave, or another app).
+- `ignoreDifferences` only for fields mutated by controllers, narrowly scoped, with `syncOptions: [RespectIgnoreDifferences=true]` or sync still overwrites them. For HPA replicas, better omit `replicas` from the manifest.
 
 ## Deletion and privilege
 - The app-of-apps root (or ApplicationSet) can create any Application: admin-only write access to its path. If an ApplicationSet templates `project`, only admins may control the generator source.
@@ -37,7 +39,7 @@ External Secrets Operator / Sealed Secrets / SOPS (via plugin). No plain Secrets
 dev auto-sync from main; staging/prod via PR changing the overlay/values (reviewed). Same image promoted: prod's `X.Y.Z` is the tested rc retagged, not a rebuild.
 
 ## Validate (read-only)
-`kubectl kustomize` / `helm template` + `kubeconform` on the rendered output · `argocd app diff <app>` · `argocd app get <app>`.
+`kubectl kustomize` / `helm template` + `kubeconform` on the rendered output · `argocd app diff <app>` · `argocd app get <app>` · `argocd appset generate <file>` (shows the Applications it would create).
 `argocd app sync|delete|rollback` and `appset`/`proj` writes: only with approval (see `devops-core`).
 
 ## Do not
