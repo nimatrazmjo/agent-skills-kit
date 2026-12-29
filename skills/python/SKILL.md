@@ -44,8 +44,9 @@ Type hints aren't enforced at runtime. Parse untrusted data (HTTP bodies, env, f
 target-version = "py314"                # match requires-python
 line-length = 100
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "N", "S", "PT", "ANN", "TC", "PL", "DTZ", "ASYNC", "C90", "ERA"]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "N", "S", "PT", "ANN", "PL", "DTZ", "ASYNC", "C90", "ERA"]
 ignore = ["PLR0913"]
+# no "TC": it moves imports under TYPE_CHECKING, which breaks Pydantic, FastAPI and SQLAlchemy at runtime
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 [tool.ruff.lint.per-file-ignores]

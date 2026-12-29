@@ -9,7 +9,7 @@ Folder layout: same as `terraform` skill `references/structure.md`.
 
 **Apply every rule in the `terraform` skill** (layout, pinning, state, style, validation, plan review, approval). Replace `terraform` with `tofu` in commands. This file lists only differences. If `terraform` is not installed, say so and stop: these differences alone are not enough.
 
-First: `tofu version` and the team's `required_version`. Use a feature only if the version supports it — check https://opentofu.org/docs for the version in use.
+First: `tofu version` and the team's `required_version`. Version numbers in the `terraform` skill are Terraform's: never copy its `required_version` (it rejects every OpenTofu release); use the team's `tofu` version. Use a feature only if the version supports it — check https://opentofu.org/docs for the version in use.
 
 ## Differences to use
 - **State + plan encryption** (1.7+): `terraform { encryption { ... } }` with a key provider (e.g. AWS KMS, GCP KMS, PBKDF2 passphrase) encrypts state and plan files client-side, in addition to backend encryption. Losing the key = losing state. Existing state: enable with an `unencrypted` method as `fallback`, apply, then remove it and set `enforced = true`. `terraform_remote_state` on encrypted state needs `remote_state_data_sources` in the `encryption` block. Plan key rotation (old key as `fallback`).
