@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/). Installed projects record the kit version in `.agents/agent-skills-kit.json`.
 
+## [Unreleased]
+
+### Fixed
+- Import-linter contracts forbade the service calls the backend layouts require, and blocked adapter wiring.
+- Django hexagonal apps: models and admin are discoverable.
+- Ruff `TC` rules removed (they break Pydantic/FastAPI/SQLAlchemy at runtime).
+- GitLab deploy jobs could be auto-cancelled; Ansible vault file was silently ignored; OpenTofu inherited a Terraform version pin; self-review missed committed changes.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added

@@ -37,17 +37,29 @@ Python — `import-linter` in `pyproject.toml`, run in CI (`uv run lint-imports`
 [tool.importlinter]
 root_package = "app"
 
+# Modules call each other through services; their internals are private. One contract per owning module.
 [[tool.importlinter.contracts]]
-name = "Feature modules are independent"
-type = "independence"
-modules = ["app.modules.orders", "app.modules.customers", "app.modules.billing"]
+name = "customers internals are private"
+type = "forbidden"
+source_modules = ["app.modules.orders", "app.modules.billing"]
+forbidden_modules = ["app.modules.customers.models", "app.modules.customers.repository"]
+allow_indirect_imports = true   # calling customers.service, which uses its repository, is fine
+
+[[tool.importlinter.contracts]]
+name = "orders internals are private"
+type = "forbidden"
+source_modules = ["app.modules.customers", "app.modules.billing"]
+forbidden_modules = ["app.modules.orders.domain", "app.modules.orders.infrastructure", "app.modules.orders.interface"]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Hexagonal layers in orders"
 type = "layers"
 containers = ["app.modules.orders"]
-layers = ["interface | infrastructure", "application", "domain"]
+layers = ["interface", "infrastructure", "application", "domain"]   # interface wires the adapters
 ```
+After setup, add one forbidden import on purpose and confirm the lint fails, then remove it: a contract that matches nothing passes silently.
+
 Cross-feature needs go through a public API (a service/port exposed by the owning module), events, or `shared`/`core` — never deep imports.
 
-Django: set `root_package` to the package that holds the apps, list each app as a module in the `independence` contract, and layer `views -> services/selectors -> models` to match the django skill's `references/structure.md`.
+Django: set `root_package` to the package that holds the apps, add one `forbidden` contract per app for its `models` / `infrastructure` (cross-app foreign keys use the string form `"customers.Customer"`), and layer `views -> services/selectors -> models` to match the django skill's `references/structure.md`.

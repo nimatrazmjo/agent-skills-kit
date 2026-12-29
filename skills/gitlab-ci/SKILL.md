@@ -22,7 +22,7 @@ CI folder layout: read `references/structure.md`. Pinning policy + Renovate: ski
 - `rules: changes:` for monorepo path filtering.
 - Reuse: `include:` (local/project/template) and **CI/CD components** pinned to an exact version (`component: $CI_SERVER_FQDN/group/comp/name@1.2.0`; never `@~latest`, `@1` or a branch), `extends:` / YAML anchors / `!reference` for shared bits.
 - Pin what you include: `include:project` with `ref:` (release tag or commit SHA), `include:remote` with `integrity:`. A SHA is the only immutable component ref; use it for components you don't control.
-- `default:` for shared `image`, `interruptible: true`, `retry` (on `runner_system_failure` etc.).
+- `default:` for shared `image`, `interruptible: true`, `retry` (on `runner_system_failure` etc.). Deploy and release jobs inherit `interruptible`: set `interruptible: false` on them, or a new pipeline can cancel a deploy halfway.
 - `timeout:` on long jobs. `resource_group:` on deploy jobs to serialize.
 
 ## Cache vs artifacts
@@ -42,6 +42,7 @@ deploy_prod:
   stage: deploy
   environment: { name: production, url: https://app.example.com }
   resource_group: production
+  interruptible: false
   rules:
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/   # final releases only; rc tags deploy to staging
       when: manual

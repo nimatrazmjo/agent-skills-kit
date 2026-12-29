@@ -54,7 +54,7 @@ Run, in this order, and read the output:
 "Done" means all of the above passed in this session. Report the commands and results. If something fails or was skipped, say so plainly. Never claim a test passes that you did not run.
 
 ## 7. Review your own diff
-- `git status --short`, then `git diff HEAD` (staged + unstaged) and every untracked file, with skill `kit-review`: leftovers (debug logs, commented code, TODOs without an issue), secrets, missing error/empty/loading states, missing tests.
+- `git status --short`, then `git diff HEAD` (staged + unstaged), every untracked file, and `git diff <base>...HEAD` for what you already committed, with skill `kit-review`: leftovers (debug logs, commented code, TODOs without an issue), secrets, missing error/empty/loading states, missing tests.
 
 ## 8. Pull request (when asked)
 Title in Conventional Commits form. Body:

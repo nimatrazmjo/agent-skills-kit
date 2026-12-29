@@ -34,4 +34,4 @@ Rules
 - `domain/` imports no FastAPI, Pydantic, or SQLAlchemy. Ports are `typing.Protocol`.
 - Module-to-module calls go through the owning module's service/application functions, never its ORM models.
 - Wiring (which adapter implements which port) happens in `interface/dependencies.py` via `Depends`.
-- Enforce with import-linter: `independence` between `app.modules.*`, `layers` inside hexagonal modules, and `forbidden` (`app.modules.*.domain` -> `fastapi`, `sqlalchemy`, `pydantic`).
+- Enforce with import-linter: one `forbidden` contract per module for its internals (`allow_indirect_imports`, so service calls stay allowed), `layers` inside hexagonal modules, and `forbidden` (`app.modules.*.domain` -> `fastapi`, `sqlalchemy`, `pydantic`).
