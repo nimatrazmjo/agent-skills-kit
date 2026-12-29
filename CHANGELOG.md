@@ -2,6 +2,24 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/). Installed projects record the kit version in `.agents/agent-skills-kit.json`.
 
+## [0.5.0] - 2026-12-29
+
+### Added
+- Guard asks before secret reads, `terraform`/`tofu` `test` and `refresh`, ad-hoc `ansible`, `ansible-pull`, database migrations.
+- Security sections in `backend-core` and `frontend-core`; React/Next patched-version floor.
+- Eval cases for django, terraform, database, api-contract; freshness facts for NestJS and FastAPI.
+
+### Changed
+- **Breaking:** skill `code-review` renamed to `kit-review` (name clash with the built-in `/code-review`).
+- Third-party GitHub Actions pinned by commit SHA; `actions/*` stay on exact tags.
+- Helm 4 primary, NestJS 12, Django 6.x, AWS provider 6, Python 3.14 for new projects.
+- `opentofu` also installs the `terraform` skill and rule.
+- Long examples moved to `references/`.
+
+### Fixed
+- Guard bypasses (flags before the verb, shell wrappers, `ssh`, `docker-compose`, others).
+- `checkov` gate passing with findings; GitLab tag pipelines never created; Azure dev deploy unconditioned; Postgres 18+ volume path; Ansible role/group_vars paths; subagent commands and review diff scope.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
