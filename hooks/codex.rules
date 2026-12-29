@@ -1,6 +1,7 @@
 # agent-skills-kit: Codex command rules (installed as .codex/rules/agent-skills-kit.rules).
 # Loaded only when the project .codex/ layer is trusted. Rules are experimental in Codex.
 # Codex hooks cannot "ask", so changes to real environments and new JS packages prompt here.
+# Prefix match only: flags placed before the verb are not matched. Not a security boundary.
 # Check: codex execpolicy check --pretty --rules .codex/rules/agent-skills-kit.rules -- terraform apply
 
 prefix_rule(
@@ -96,4 +97,71 @@ prefix_rule(
     justification = "May add a package. Use npm ci for a lockfile install; new packages need a reason (AGENTS.md).",
     match = ["npm install zustand", "npm i -D vitest"],
     not_match = ["npm ci", "npm run build"],
+)
+
+prefix_rule(
+    pattern = [["terraform", "tofu"], ["test", "refresh"]],
+    decision = "prompt",
+    justification = "Tests can create real resources; refresh rewrites state.",
+    match = ["terraform test", "tofu refresh"],
+    not_match = ["terraform validate"],
+)
+
+prefix_rule(
+    pattern = [["ansible", "ansible-pull"]],
+    decision = "prompt",
+    justification = "Ad-hoc Ansible can change hosts.",
+    match = ["ansible all -m shell -a uptime"],
+)
+
+prefix_rule(
+    pattern = ["alembic", ["upgrade", "downgrade", "stamp"]],
+    decision = "prompt",
+    justification = "Changes a database. Check which one.",
+    match = ["alembic upgrade head"],
+    not_match = ["alembic history"],
+)
+
+prefix_rule(
+    pattern = [["python", "python3"], "manage.py", ["migrate", "flush"]],
+    decision = "prompt",
+    justification = "Changes a database. Check which one.",
+    match = ["python manage.py migrate"],
+    not_match = ["python manage.py makemigrations"],
+)
+
+prefix_rule(
+    pattern = ["prisma", ["migrate", "db"]],
+    decision = "prompt",
+    justification = "Changes a database. Check which one.",
+    match = ["prisma migrate deploy"],
+)
+
+prefix_rule(
+    pattern = ["aws", "secretsmanager", "get-secret-value"],
+    decision = "prompt",
+    justification = "Prints a secret.",
+    match = ["aws secretsmanager get-secret-value --secret-id db"],
+)
+
+prefix_rule(
+    pattern = ["az", "keyvault", "secret", "show"],
+    decision = "prompt",
+    justification = "Prints a secret.",
+    match = ["az keyvault secret show --name n"],
+)
+
+prefix_rule(
+    pattern = ["gcloud", "secrets", "versions", "access"],
+    decision = "prompt",
+    justification = "Prints a secret.",
+    match = ["gcloud secrets versions access latest"],
+)
+
+prefix_rule(
+    pattern = ["gh", "workflow", "run"],
+    decision = "prompt",
+    justification = "Triggers a pipeline that may deploy.",
+    match = ["gh workflow run deploy.yml"],
+    not_match = ["gh workflow list"],
 )

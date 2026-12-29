@@ -17,13 +17,13 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 - Dependencies, native first: language/stdlib, platform (browser/Node) APIs, framework built-ins, packages already in the project. Add a package only if none of these can do it reasonably, and say why. Frontend runtime packages: ask before installing. Tooling the skills require (Zod, ESLint, Prettier, Vitest, pytest, ruff, mypy) is not a new package.
 
 ## Quality gates (run before saying "done")
-- Build, lint, type-check (`tsc --noEmit` / `mypy`), tests for every touched project. Report real output; never claim pass without running.
+- Build, lint, type-check (`tsc --noEmit`, or `tsc -b` with project references / `mypy`), tests for every touched project. Report real output; never claim pass without running.
 - New behaviour => new or updated test.
 
 ## Infrastructure safety (hard rule)
-- Never run a command that changes a real environment without the user's explicit approval in this conversation: `apply`, `destroy`, `kubectl apply/delete`, `helm upgrade/uninstall`, `argocd app sync`, `ansible-playbook` without `--check`, cloud CLI create/update/delete, `docker push`.
+- Never run a command that changes a real environment without the user's explicit approval in this conversation: `apply`, `destroy`, `kubectl apply/delete`, `helm upgrade/uninstall`, `argocd app sync`, `ansible-playbook` without `--check`, ad-hoc `ansible`/`ansible-pull`, `terraform test`/`refresh` (tests create real resources), database migrations, cloud CLI create/update/delete, `docker push`.
 - Show the exact command, target (context/account/subscription/project/workspace), and plan/diff first.
-- Read-only commands (`plan`, `validate`, `lint`, `template`, `diff`, `--check`, `get`, `describe`) are allowed.
+- Read-only commands (`plan`, `validate`, `lint`, `template`, `diff`, `--check`, `get`, `describe`) are allowed, except ones that print secret values (`kubectl get secret -o yaml`, secret-manager reads): ask first.
 - Installed guard hooks (`.agents/hooks/guard.py`) block or ask for these commands. Never work around a blocked command (other spelling, script, `--no-verify`); ask the user instead.
 
 ## Security

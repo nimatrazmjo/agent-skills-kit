@@ -8,7 +8,12 @@ Decisions
   ask  : a human approves each call (infra changes to real environments, cloud CLI writes,
          new runtime packages in a frontend project)
 Codex cannot "ask" from a hook: its `.codex/rules` prompt rules and sandbox cover those.
-Stdlib only, Python 3.9+. Not a security boundary: it catches the usual forms of a command.
+Also asks before commands that print secrets, run database migrations or `terraform test`.
+Stdlib only, Python 3.9+.
+
+Not a security boundary: it reads the command line only. It cannot see inside scripts, `make`,
+package.json scripts, aliases, variables, interpreters (`python -c`) or piped stdin, and it does
+not know which environment a command targets. Use least-privilege credentials for real protection.
 """
 
 from __future__ import annotations
@@ -38,6 +43,19 @@ OPERATORS = {"&&", "||", ";", "|", "|&", "&", "(", ")", ";;"}
 WRAPPERS = {"sudo", "doas", "env", "command", "exec", "time", "nice", "nohup", "timeout", "xargs", "stdbuf"}
 RUNNERS = {"npx": 1, "bunx": 1, "pnpx": 1, "uvx": 1}  # runner -> tokens to drop
 RUNNER_PAIRS = {("pnpm", "exec"), ("pnpm", "dlx"), ("yarn", "dlx"), ("uv", "run"), ("poetry", "run")}
+RUNNER_VALUED = {"--with", "--project", "--python", "-p", "--package", "--directory", "--env-file", "--group"}
+# flags that take a separate value, per wrapper (`sudo -n` takes none, `nice -n` takes one)
+WRAPPER_VALUED = {
+    "sudo": {"-u", "-g", "-p", "-C", "-h", "-U", "-r", "-t"},
+    "doas": {"-u", "-C"},
+    "env": {"-u", "-C"},
+    "nice": {"-n"},
+    "timeout": {"-s", "-k", "--signal", "--kill-after"},
+    "xargs": {"-I", "-L", "-n", "-P", "-E", "-d", "-s"},
+    "stdbuf": {"-i", "-o", "-e"},
+}
+SHELLS = {"sh", "bash", "zsh", "dash"}
+KEYWORDS = {"if", "then", "else", "elif", "fi", "do", "done", "while", "until", "!", "{", "}"}
 FE_DEPS = {
     "react",
     "react-dom",
@@ -111,11 +129,34 @@ def segments(cmd: str) -> list[list[str]]:
     out: list[list[str]] = []
     for s in segs:
         s = strip_wrappers(s)
-        if len(s) >= 3 and s[0] in {"sh", "bash", "zsh", "dash"} and s[1] in {"-c", "-lc", "-ic"}:
-            out += segments(s[2])
-        elif s:
+        if not s:
+            continue
+        nested = nested_command(s)
+        if nested is None:
             out.append(s)
+        else:
+            out += segments(nested)
     return out
+
+
+def nested_command(a: list[str]) -> str | None:
+    """The command string carried by `sh -c`, `eval` or `ssh host`."""
+    if a[0] in SHELLS:
+        for i, t in enumerate(a[1:], 1):
+            if not t.startswith("-"):
+                return None  # a script file: its content is not visible here
+            if re.match(r"^-[a-zA-Z]*c[a-zA-Z]*$", t):
+                rest = [x for x in a[i + 1 :] if not x.startswith("-")]
+                return rest[0] if rest else None
+    if a[0] == "eval":
+        return " ".join(a[1:])
+    if a[0] == "ssh":
+        valued = {"-i", "-p", "-o", "-l", "-F", "-J", "-L", "-R", "-D"}
+        i = 1
+        while i < len(a) and a[i].startswith("-"):
+            i += 2 if a[i] in valued else 1
+        return " ".join(a[i + 1 :]) or None
+    return None
 
 
 def strip_wrappers(argv: list[str]) -> list[str]:
@@ -123,7 +164,7 @@ def strip_wrappers(argv: list[str]) -> list[str]:
     changed = True
     while a and changed:
         changed = False
-        while a and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", a[0]):
+        while a and (a[0] in KEYWORDS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", a[0])):
             a.pop(0)
             changed = True
         if not a:
@@ -132,19 +173,16 @@ def strip_wrappers(argv: list[str]) -> list[str]:
         if head in WRAPPERS:
             a.pop(0)
             while a and (a[0].startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", a[0])):
-                flag = a.pop(0)
-                if flag in {"-u", "-g", "-n", "-s", "-k", "--signal", "--kill-after", "-I", "-L", "-o", "-e"} and a:
+                if a.pop(0) in WRAPPER_VALUED.get(head, set()) and a:
                     a.pop(0)
             if head == "timeout" and a and re.match(r"^\d+(\.\d+)?[smhd]?$", a[0]):
                 a.pop(0)
             changed = True
-        elif head in RUNNERS:
-            a = a[RUNNERS[head] :]
+        elif head in RUNNERS or (len(a) > 1 and (head, a[1]) in RUNNER_PAIRS):
+            a = a[RUNNERS.get(head, 2) :]
             while a and a[0].startswith("-"):
-                a.pop(0)
-            changed = True
-        elif len(a) > 1 and (head, a[1]) in RUNNER_PAIRS:
-            a = a[2:]
+                if a.pop(0) in RUNNER_VALUED and a:
+                    a.pop(0)
             changed = True
     if a:
         a[0] = os.path.basename(a[0])
@@ -173,15 +211,28 @@ READ_VERB = re.compile(
 )
 
 
+def short_no_verify(flag: str) -> bool:
+    """`git commit -n` alone or in a cluster; letters after a value flag (-m...) are its value."""
+    if not re.match(r"^-[a-zA-Z]", flag):
+        return False
+    return "n" in re.split(r"[mFCct]", flag[1:])[0]
+
+
 def git_rule(a: list[str]) -> Decision:
     pos = positional(a, {"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
     sub = pos[0] if pos else ""
-    if "--no-verify" in a and sub in {"commit", "push", "merge", "rebase", "am", "cherry-pick"}:
+    skips = "--no-verify" in a and sub in {"commit", "push", "merge", "rebase", "am", "cherry-pick"}
+    if skips or (sub == "commit" and any(short_no_verify(t) for t in a)):
         return ("deny", "--no-verify skips the repository's git hooks; fix the failing check instead")
     if sub == "push":
         lease = any(t.startswith("--force-with-lease") or t == "--force-if-includes" for t in a)
         forced = any(t in {"--force", "-f"} or re.match(r"^-[a-zA-Z]*f[a-zA-Z]*$", t) for t in a[2:])
         plus_ref = any(t.startswith("+") for t in pos[1:])
+        if "--mirror" in a:
+            return ("deny", "git push --mirror overwrites and deletes remote branches")
+        deleting = "--delete" in a or "-d" in a
+        if any(r in {":main", ":master"} or (deleting and r in {"main", "master"}) for r in pos[2:]):
+            return ("deny", "deleting the main branch on a remote")
         if (forced and not lease) or plus_ref:
             return ("deny", "force push rewrites shared history; use --force-with-lease on your own branch")
     return None
@@ -190,19 +241,27 @@ def git_rule(a: list[str]) -> Decision:
 def rm_rule(a: list[str]) -> Decision:
     flags = "".join(t.lstrip("-") for t in a[1:] if t.startswith("-") and not t.startswith("--"))
     recursive = "r" in flags.lower() or "--recursive" in a
-    targets = {"/", "/*", "~", "~/", "~/*", "$HOME", "${HOME}", "*", ".", "./*", ".."}
-    if recursive and ("f" in flags or "--force" in a) and any(t in targets for t in a[1:]):
+    homes = {"/", "/*"} | {h + t for h in ("~", "$HOME", "${HOME}") for t in ("", "/", "/*")}
+    forced = "f" in flags or "--force" in a
+    targets = homes | ({"*", ".", "./*", ".."} if forced else set())
+    if recursive and any(t in targets for t in a[1:]):
         return ("deny", "recursive delete of a root, home or whole working folder")
     return None
 
 
 def iac_rule(a: list[str]) -> Decision:
     pos = positional(a, {"-chdir"})
+    if a[0] == "terragrunt":
+        pos = [p for p in pos if p not in {"run", "run-all", "stack"}]
     sub = pos[0] if pos else ""
     if "-auto-approve" in a or "--auto-approve" in a:
         return ("ask", f"{a[0]} with -auto-approve changes real infrastructure without review")
     if sub in {"apply", "destroy", "import", "taint", "untaint", "force-unlock"}:
         return ("ask", f"{a[0]} {sub} changes real infrastructure or state")
+    if sub == "test":
+        return ("ask", f"{a[0]} test can create real resources (run blocks default to apply)")
+    if sub == "refresh":
+        return ("ask", f"{a[0]} refresh rewrites state")
     if sub == "state" and len(pos) > 1 and pos[1] in {"rm", "mv", "push", "replace-provider"}:
         return ("ask", f"{a[0]} state {pos[1]} edits shared state")
     if sub == "workspace" and len(pos) > 1 and pos[1] == "delete":
@@ -250,14 +309,38 @@ KUBE_WRITE = {
 }
 
 
+KUBE_READ = {"get", "describe", "logs", "diff", "explain", "top", "version", "config", "auth", "wait", "events"}
+
+
 def kubectl_rule(a: list[str]) -> Decision:
     pos = positional(a, KUBE_VALUED)
+    # skip values of flags not listed in KUBE_VALUED (`--as admin delete`): start at the first known verb
+    for i, word in enumerate(pos):
+        if word in KUBE_WRITE | KUBE_READ | {"rollout"}:
+            pos = pos[i:]
+            break
     sub = pos[0] if pos else ""
     if sub in KUBE_WRITE:
         return ("ask", f"{a[0]} {sub} changes a cluster")
     if sub == "rollout" and len(pos) > 1 and pos[1] in {"restart", "undo", "pause", "resume"}:
         return ("ask", f"{a[0]} rollout {pos[1]} changes a cluster")
+    secret = any(re.match(r"^secrets?(/|$|,)", p) for p in pos[1:])
+    printed = any(re.search(r"yaml|json|go-template", t) for t in output_values(a))
+    if sub == "get" and secret and printed:
+        return ("ask", "prints secret values into the conversation")
     return None
+
+
+def output_values(a: list[str]) -> list[str]:
+    out: list[str] = []
+    for i, t in enumerate(a):
+        if t in {"-o", "--output"} and i + 1 < len(a):
+            out.append(a[i + 1])
+        elif t.startswith("--output="):
+            out.append(t[9:])
+        elif t.startswith("-o") and len(t) > 2:
+            out.append(t[2:].lstrip("="))
+    return out
 
 
 def helm_rule(a: list[str]) -> Decision:
@@ -271,17 +354,37 @@ def helm_rule(a: list[str]) -> Decision:
 def docker_rule(a: list[str]) -> Decision:
     pos = positional(a, {"-H", "--host", "--context", "-f", "--file", "-p", "--project-name", "-t", "--tag"})
     sub = pos[0] if pos else ""
-    if sub == "compose":
-        pos = pos[1:]
+    if a[0] == "docker-compose" or sub == "compose":
+        pos = pos[1:] if sub == "compose" else pos
         sub = pos[0] if pos else ""
         if sub == "push" or (sub == "down" and ("-v" in a or "--volumes" in a)):
             return ("ask", f"docker compose {sub} pushes images or deletes volumes")
         return None
-    if sub == "push" or (sub in {"build", "buildx"} and "--push" in a):
+    pushing = sub == "push" or pos[:2] in (["image", "push"], ["manifest", "push"])
+    if pushing or (sub in {"build", "buildx"} and "--push" in a):
         return ("ask", "pushes an image to a registry (tags are immutable: see skill docker)")
     if "prune" in pos or (sub == "volume" and len(pos) > 1 and pos[1] in {"rm", "remove"}):
         return ("ask", "deletes images, containers or volumes")
     return None
+
+
+WRITE_WORDS = {"delete", "create", "update", "destroy", "remove", "purge", "terminate"}
+
+
+def reads_secret(tool: str, pos: list[str], a: list[str]) -> bool:
+    words = set(pos)
+    if tool == "aws":
+        op = pos[1] if len(pos) > 1 else ""
+        if pos[0] == "secretsmanager":
+            return op in {"get-secret-value", "batch-get-secret-value"}
+        if pos[0] == "ssm":
+            return op.startswith("get-parameter") and "--with-decryption" in a
+        return pos[:2] == ["configure", "export-credentials"]
+    if tool == "az":
+        if pos[:2] == ["keyvault", "secret"]:
+            return bool({"show", "download"} & words)
+        return "list-keys" in words or ("keys" in words and "list" in words)
+    return "secrets" in words and "access" in words
 
 
 def cloud_rule(a: list[str]) -> Decision:
@@ -314,6 +417,8 @@ def cloud_rule(a: list[str]) -> Decision:
     )
     if not pos:
         return None
+    if reads_secret(tool, pos, a):
+        return ("ask", "prints secret values into the conversation")
     if tool == "aws":
         svc, op = pos[0], (pos[1] if len(pos) > 1 else "")
         if svc in {"configure", "sso", "login", "logout", "help", "sts"} or not op:
@@ -324,6 +429,8 @@ def cloud_rule(a: list[str]) -> Decision:
     if pos[0] in {"login", "logout", "config", "auth", "info", "version", "help", "account", "components", "init"}:
         return None
     verb = pos[-1]
+    if WRITE_WORDS & set(pos):  # a resource named like a read verb must not hide the write
+        return ("ask", f"{tool} {' '.join(pos)} changes cloud resources")
     if READ_VERB.match(verb) or verb in {"get-credentials", "print-access-token"}:
         return None
     return ("ask", f"{tool} {' '.join(pos)} changes cloud resources")
@@ -343,6 +450,76 @@ def deploy_rule(a: list[str]) -> Decision:
     if tool == "cdk" and sub in {"deploy", "destroy", "import"}:
         return ("ask", f"cdk {sub} changes real infrastructure")
     return None
+
+
+def ansible_rule(a: list[str]) -> Decision:
+    if {"--check", "-C", "--version", "--help", "-h", "--list-hosts", "--syntax-check"} & set(a):
+        return None
+    if a[0] == "ansible":
+        module = next((a[i + 1] for i, t in enumerate(a[:-1]) if t in {"-m", "--module-name"}), "command")
+        if module.split(".")[-1] in {"ping", "setup", "gather_facts", "debug"}:
+            return None
+    return ("ask", f"{a[0]} changes hosts")
+
+
+def tool_rule(a: list[str]) -> Decision:
+    """Registry, GitOps, storage, CI-trigger and secret-store CLIs."""
+    pos = positional(a, {"-n", "--namespace", "--context", "--kubeconfig", "-R", "--repo", "-h", "-o", "--ref"})
+    tool, sub = a[0], (pos[0] if pos else "")
+    writes = {
+        "flux": {"create", "delete", "reconcile", "suspend", "resume", "bootstrap", "install", "uninstall", "push"},
+        "crane": {"push", "delete", "tag", "copy", "cp", "append", "mutate"},
+        "skopeo": {"copy", "delete", "sync"},
+    }
+    if sub in writes.get(tool, set()):
+        return ("ask", f"{tool} {sub} changes a cluster or registry")
+    if tool == "gsutil" and sub not in {"", "ls", "stat", "du", "hash", "help", "version"}:
+        return ("ask", f"gsutil {sub} changes or copies cloud storage")
+    if tool == "gh" and pos[:2] == ["workflow", "run"]:
+        return ("ask", "gh workflow run triggers a pipeline that may deploy")
+    if tool == "vault" and (sub == "read" or pos[:2] == ["kv", "get"]):
+        return ("ask", "prints secret values into the conversation")
+    return None
+
+
+MIGRATORS = {
+    "alembic": {"upgrade", "downgrade", "stamp"},
+    "django-admin": {"migrate", "flush"},
+    "manage.py": {"migrate", "flush"},
+    "prisma": {"migrate", "db"},
+    "typeorm": {"migration:run", "migration:revert", "schema:sync", "schema:drop"},
+    "typeorm-ts-node-commonjs": {"migration:run", "migration:revert", "schema:sync", "schema:drop"},
+    "drizzle-kit": {"push", "migrate", "drop"},
+    "knex": {"migrate:latest", "migrate:up", "migrate:down", "migrate:rollback"},
+    "sequelize": {"db:migrate", "db:migrate:undo", "db:migrate:undo:all", "db:drop"},
+    "flyway": {"migrate", "clean", "undo", "repair"},
+    "liquibase": {"update", "rollback", "drop-all", "dropAll"},
+    "dbmate": {"up", "down", "migrate", "rollback", "drop"},
+    "goose": {"up", "down", "reset", "redo"},
+}
+
+
+def migration_rule(a: list[str]) -> Decision:
+    if a[0] in {"python", "python3", "pnpm", "yarn", "bun"}:
+        a = [os.path.basename(t) for t in a[1:] if t != "-m"] or a
+    tool = a[0]
+    if tool not in MIGRATORS or {"--sql", "--plan", "--check", "--help"} & set(a):
+        return None
+    pos = positional(a, {"-c", "--config", "-n", "--name", "-x", "-d", "--dataSource", "--settings", "--schema"})
+    sub = next((p for p in pos if p in MIGRATORS[tool]), "")
+    if not sub:
+        return None
+    if tool == "prisma" and pos[:2] not in (
+        ["migrate", "deploy"],
+        ["migrate", "dev"],
+        ["migrate", "reset"],
+        ["migrate", "resolve"],
+        ["db", "push"],
+        ["db", "execute"],
+        ["db", "seed"],
+    ):
+        return None
+    return ("ask", f"{tool} {sub} changes a database: check which one it targets")
 
 
 def find_up(start: Path, names: tuple[str, ...]) -> Path | None:
@@ -398,7 +575,9 @@ def install_rule(a: list[str], cwd: Path) -> Decision:
 
 
 def decide(cmd: str, cwd: Path) -> Decision:
-    if re.search(r"\b(curl|wget)\b[^|;&]*\|\s*(sudo\s+)?(ba|z|da)?sh\b", cmd):
+    piped = r"\b(curl|wget)\b[^|;&]*\|\s*((sudo|env)(\s+-\S+(\s+[a-z_]+)?)*\s+)?(ba|z|da)?sh\b"
+    substituted = r"(\b(ba|z|da)?sh|\bsource)\s+(-\S+\s+)*<\(\s*(curl|wget)\b"
+    if re.search(piped, cmd) or re.search(substituted, cmd):
         return ("deny", "piping a download into a shell runs unreviewed code")
     found: list[tuple[str, str]] = []
     for a in segments(cmd):
@@ -414,16 +593,21 @@ def decide(cmd: str, cwd: Path) -> Decision:
             rule = kubectl_rule(a)
         elif head == "helm":
             rule = helm_rule(a)
-        elif head in {"docker", "podman"}:
+        elif head in {"docker", "podman", "docker-compose"}:
             rule = docker_rule(a)
         elif head in {"aws", "az", "gcloud"}:
             rule = cloud_rule(a)
+        elif head in {"ansible", "ansible-pull"}:
+            rule = ansible_rule(a)
+        elif head in {"flux", "crane", "skopeo", "gsutil", "gh", "vault"}:
+            rule = tool_rule(a)
         elif head in {"ansible-playbook", "argocd", "pulumi", "cdk"}:
             rule = deploy_rule(a)
         elif head in {"npm", "pnpm", "yarn", "bun"}:
             rule = install_rule(a, cwd)
-        if rule:
-            found.append(rule)
+        for hit_rule in (rule, migration_rule(a)):
+            if hit_rule:
+                found.append(hit_rule)
     for d in ("deny", "ask"):
         hit = [r for k, r in found if k == d]
         if hit:
