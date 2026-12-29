@@ -38,7 +38,7 @@ dev auto-sync from main; staging/prod via PR changing the overlay/values (review
 
 ## Validate (read-only)
 `kubectl kustomize` / `helm template` + `kubeconform` on the rendered output · `argocd app diff <app>` · `argocd app get <app>`.
-`argocd app sync|delete|rollback`: only with approval (see `devops-core`).
+`argocd app sync|delete|rollback` and `appset`/`proj` writes: only with approval (see `devops-core`).
 
 ## Do not
 Apps in `default` project · manual `kubectl` changes on managed resources · `targetRevision: HEAD` for prod · plain Secrets in Git · CI pushing to the same repo it builds from (loop) · broad `ignoreDifferences`.

@@ -34,7 +34,7 @@ Full tree and dependency rules: `references/structure.md`.
 
 ## Validate (read-only)
 `helm lint deploy/charts/api -f deploy/charts/api/values-prod.yaml` · `helm template api deploy/charts/api -f deploy/charts/api/values-prod.yaml --kube-version <cluster x.y.z> | kubeconform -strict` (CRD schemas: see `kubernetes`) · `helm diff upgrade ...` (helm-diff plugin) before any upgrade · chart-testing `ct lint` in CI.
-`helm upgrade --install` / `uninstall` / `rollback`: only with approval (see `devops-core`), use `--rollback-on-failure --wait --timeout <d>`.
+`helm upgrade --install` / `uninstall` / `rollback` / `test` (runs pods), and `helm get values` (may print secrets): only with approval (see `devops-core`), use `--rollback-on-failure --wait --timeout <d>`.
 v3 -> v4: `--atomic` is now `--rollback-on-failure`, `--force` is `--force-replace` (old names deprecated; on v3 use the old ones); new releases default to server-side apply (field conflicts surface as errors); post-renderers must be plugins.
 
 ## Do not

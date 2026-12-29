@@ -22,9 +22,9 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 - New behaviour => new or updated test.
 
 ## Infrastructure safety (hard rule)
-- Never run a command that changes a real environment without the user's explicit approval in this conversation: `apply`, `destroy`, `kubectl apply/delete`, `helm upgrade/uninstall`, `argocd app sync`, `ansible-playbook` without `--check`, ad-hoc `ansible`/`ansible-pull`, `terraform test`/`refresh` (tests create real resources), database migrations, cloud CLI create/update/delete, `docker push`.
+- Never run a command that changes a real environment without the user's explicit approval in this conversation: `apply`, `destroy`, `kubectl apply/delete`, `helm upgrade/uninstall`, `argocd app sync`, `ansible-playbook` without `--check`, ad-hoc `ansible`/`ansible-pull`, `terraform test`/`refresh` (tests create real resources), database migrations, cloud CLI create/update/delete, `bq` writes, `docker push`, pushing release tags, `kubectl exec/cp/debug`.
 - Show the exact command, target (context/account/subscription/project/workspace), and plan/diff first.
-- Read-only commands (`plan`, `validate`, `lint`, `template`, `diff`, `--check`, `get`, `describe`) are allowed, except ones that print secret values (`kubectl get secret -o yaml`, secret-manager reads): ask first.
+- Read-only commands (`plan`, `validate`, `lint`, `template`, `diff`, `--check`, `get`, `describe`) are allowed, except ones that print secrets or tokens (`kubectl get secret -o yaml`, secret-manager, app-settings and state reads, `docker compose config`): ask first.
 - Installed guard hooks (`.agents/hooks/guard.py`) block or ask for these commands. Never work around a blocked command (other spelling, script, `--no-verify`); ask the user instead.
 
 ## Security

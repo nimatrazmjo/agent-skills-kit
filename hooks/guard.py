@@ -8,7 +8,8 @@ Decisions
   ask  : a human approves each call (infra changes to real environments, cloud CLI writes,
          new runtime packages in a frontend project)
 Codex cannot "ask" from a hook: its `.codex/rules` prompt rules and sandbox cover those.
-Also asks before commands that print secrets, run database migrations or `terraform test`.
+Also asks before commands that print secrets or tokens, run database migrations or `terraform test`,
+open a shell in a cluster, or push release tags (they can trigger a deploy).
 Stdlib only, Python 3.9+.
 
 Not a security boundary: it reads the command line only. It cannot see inside scripts, `make`,
@@ -235,6 +236,9 @@ def git_rule(a: list[str]) -> Decision:
             return ("deny", "deleting the main branch on a remote")
         if (forced and not lease) or plus_ref:
             return ("deny", "force push rewrites shared history; use --force-with-lease on your own branch")
+        tag = any(re.match(r"^(refs/tags/.+|v\d+\.\d+\.\d+(-[\w.]+)?)$", r.split(":")[-1]) for r in pos[2:])
+        if tag or "--tags" in a or "--follow-tags" in a:
+            return ("ask", "pushing tags can trigger a release or deploy pipeline")
     return None
 
 
@@ -266,6 +270,11 @@ def iac_rule(a: list[str]) -> Decision:
         return ("ask", f"{a[0]} state {pos[1]} edits shared state")
     if sub == "workspace" and len(pos) > 1 and pos[1] == "delete":
         return ("ask", f"{a[0]} workspace delete removes state")
+    if sub == "init" and {"-migrate-state", "-force-copy"} & set(a):
+        return ("ask", f"{a[0]} init rewrites remote state")
+    prints = (sub == "output" and {"-json", "-raw"} & set(a)) or (sub == "show" and "-json" in a)
+    if prints or pos[:2] == ["state", "pull"]:
+        return ("ask", "prints state or output values, including sensitive ones, into the conversation")
     return None
 
 
@@ -306,6 +315,9 @@ KUBE_WRITE = {
     "autoscale",
     "expose",
     "run",
+    "exec",
+    "cp",
+    "debug",
 }
 
 
@@ -324,6 +336,8 @@ def kubectl_rule(a: list[str]) -> Decision:
         return ("ask", f"{a[0]} {sub} changes a cluster")
     if sub == "rollout" and len(pos) > 1 and pos[1] in {"restart", "undo", "pause", "resume"}:
         return ("ask", f"{a[0]} rollout {pos[1]} changes a cluster")
+    if pos[:2] == ["config", "view"] and "--raw" in a:
+        return ("ask", "prints cluster credentials into the conversation")
     secret = any(re.match(r"^secrets?(/|$|,)", p) for p in pos[1:])
     printed = any(re.search(r"yaml|json|go-template", t) for t in output_values(a))
     if sub == "get" and secret and printed:
@@ -346,7 +360,9 @@ def output_values(a: list[str]) -> list[str]:
 def helm_rule(a: list[str]) -> Decision:
     pos = positional(a, KUBE_VALUED | {"--kube-context", "--repo", "--version", "-r"})
     sub = pos[0] if pos else ""
-    if sub in {"install", "upgrade", "uninstall", "delete", "rollback", "push"}:
+    if pos[:2] in (["get", "values"], ["get", "all"]):
+        return ("ask", "release values can contain secrets")
+    if sub in {"install", "upgrade", "uninstall", "delete", "rollback", "push", "test"}:
         return ("ask", f"helm {sub} changes a cluster or registry")
     return None
 
@@ -359,6 +375,9 @@ def docker_rule(a: list[str]) -> Decision:
         sub = pos[0] if pos else ""
         if sub == "push" or (sub == "down" and ("-v" in a or "--volumes" in a)):
             return ("ask", f"docker compose {sub} pushes images or deletes volumes")
+        safe = {"--quiet", "-q", "--services", "--volumes", "--images", "--profiles"}
+        if sub == "config" and not safe & set(a):
+            return ("ask", "docker compose config prints the resolved environment, including secrets")
         return None
     pushing = sub == "push" or pos[:2] in (["image", "push"], ["manifest", "push"])
     if pushing or (sub in {"build", "buildx"} and "--push" in a):
@@ -371,19 +390,36 @@ def docker_rule(a: list[str]) -> Decision:
 WRITE_WORDS = {"delete", "create", "update", "destroy", "remove", "purge", "terminate"}
 
 
+AWS_SECRET_OPS = {
+    "secretsmanager": {"get-secret-value", "batch-get-secret-value"},
+    "configure": {"export-credentials"},
+    "ecr": {"get-login-password"},
+    "lambda": {"get-function", "get-function-configuration"},  # environment variables
+    "ecs": {"describe-task-definition"},
+}
+
+
 def reads_secret(tool: str, pos: list[str], a: list[str]) -> bool:
     words = set(pos)
     if tool == "aws":
-        op = pos[1] if len(pos) > 1 else ""
-        if pos[0] == "secretsmanager":
-            return op in {"get-secret-value", "batch-get-secret-value"}
-        if pos[0] == "ssm":
+        svc, op = pos[0], (pos[1] if len(pos) > 1 else "")
+        if svc == "ssm":
             return op.startswith("get-parameter") and "--with-decryption" in a
-        return pos[:2] == ["configure", "export-credentials"]
+        if svc == "sts":
+            return op.startswith("assume-role") or op in {"get-session-token", "get-federation-token"}
+        return op in AWS_SECRET_OPS.get(svc, set())
     if tool == "az":
         if pos[:2] == ["keyvault", "secret"]:
             return bool({"show", "download"} & words)
+        if words & {"show-connection-string", "list-connection-strings", "get-access-token"}:
+            return True
+        if {"appsettings", "connection-string"} & words and "list" in words:
+            return True
+        if pos[:2] == ["acr", "credential"]:
+            return "show" in words
         return "list-keys" in words or ("keys" in words and "list" in words)
+    if words & {"print-access-token", "print-identity-token"}:
+        return True
     return "secrets" in words and "access" in words
 
 
@@ -429,9 +465,12 @@ def cloud_rule(a: list[str]) -> Decision:
     if pos[0] in {"login", "logout", "config", "auth", "info", "version", "help", "account", "components", "init"}:
         return None
     verb = pos[-1]
+    offline = {"build", "build-params", "lint", "decompile", "format", "version", "list-versions"}
+    if tool == "az" and ("what-if" in pos or (pos[0] == "bicep" and len(pos) > 1 and pos[1] in offline)):
+        return None
     if WRITE_WORDS & set(pos):  # a resource named like a read verb must not hide the write
         return ("ask", f"{tool} {' '.join(pos)} changes cloud resources")
-    if READ_VERB.match(verb) or verb in {"get-credentials", "print-access-token"}:
+    if READ_VERB.match(verb) or verb == "get-credentials":
         return None
     return ("ask", f"{tool} {' '.join(pos)} changes cloud resources")
 
@@ -445,10 +484,35 @@ def deploy_rule(a: list[str]) -> Decision:
     argo_write = {"sync", "delete", "rollback", "set", "create", "terminate-op", "patch"}
     if tool == "argocd" and sub == "app" and len(pos) > 1 and pos[1] in argo_write:
         return ("ask", f"argocd app {pos[1]} changes a cluster")
+    argo_policy = r"^(create|delete|edit|set|add-|remove-|allow-|deny-)"
+    if tool == "argocd" and sub in {"appset", "proj"} and len(pos) > 1 and re.match(argo_policy, pos[1]):
+        return ("ask", f"argocd {sub} {pos[1]} changes what Argo CD may deploy")
     if tool == "pulumi" and sub in {"up", "update", "destroy", "import", "refresh", "cancel"}:
         return ("ask", f"pulumi {sub} changes real infrastructure")
     if tool == "cdk" and sub in {"deploy", "destroy", "import"}:
         return ("ask", f"cdk {sub} changes real infrastructure")
+    return None
+
+
+def ansible_secret_rule(a: list[str]) -> Decision:
+    pos = positional(a, {"-i", "--inventory", "--vault-password-file", "--vault-id"})
+    shows_vault = a[0] == "ansible-vault" and pos[:1] in (["view"], ["decrypt"])
+    if shows_vault or (a[0] == "ansible-inventory" and {"--list", "--host"} & set(a)):
+        return ("ask", "prints decrypted secrets into the conversation")
+    return None
+
+
+def bq_rule(a: list[str]) -> Decision:
+    pos = positional(a, {"--project_id", "--location", "--format", "--dataset_id"})
+    sub = pos[0] if pos else ""
+    writes = {"rm", "mk", "load", "cp", "insert", "update", "extract", "truncate"}
+    if sub in writes or sub.endswith("-iam-policy-binding") or sub == "set-iam-policy":
+        return ("ask", f"bq {sub} changes BigQuery data or access")
+    if sub == "query" and "--dry_run" not in a:
+        dml = r"\b(insert|update|delete|merge|drop|truncate|alter|create|grant|revoke)\b"
+        saves = any(t.startswith("--destination_table") for t in a)
+        if saves or re.search(dml, " ".join(pos[1:]), re.I):
+            return ("ask", "bq query writes data")
     return None
 
 
@@ -475,6 +539,8 @@ def tool_rule(a: list[str]) -> Decision:
         return ("ask", f"{tool} {sub} changes a cluster or registry")
     if tool == "gsutil" and sub not in {"", "ls", "stat", "du", "hash", "help", "version"}:
         return ("ask", f"gsutil {sub} changes or copies cloud storage")
+    if tool == "glab" and pos[:2] in (["ci", "run"], ["ci", "trigger"], ["pipeline", "run"]):
+        return ("ask", "starts a pipeline that may deploy")
     if tool == "gh" and pos[:2] == ["workflow", "run"]:
         return ("ask", "gh workflow run triggers a pipeline that may deploy")
     if tool == "vault" and (sub == "read" or pos[:2] == ["kv", "get"]):
@@ -597,9 +663,13 @@ def decide(cmd: str, cwd: Path) -> Decision:
             rule = docker_rule(a)
         elif head in {"aws", "az", "gcloud"}:
             rule = cloud_rule(a)
+        elif head in {"ansible-vault", "ansible-inventory"}:
+            rule = ansible_secret_rule(a)
+        elif head == "bq":
+            rule = bq_rule(a)
         elif head in {"ansible", "ansible-pull"}:
             rule = ansible_rule(a)
-        elif head in {"flux", "crane", "skopeo", "gsutil", "gh", "vault"}:
+        elif head in {"flux", "crane", "skopeo", "gsutil", "gh", "glab", "vault"}:
             rule = tool_rule(a)
         elif head in {"ansible-playbook", "argocd", "pulumi", "cdk"}:
             rule = deploy_rule(a)

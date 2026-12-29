@@ -55,7 +55,7 @@ terraform plan -out=tfplan   # needs credentials; read-only
 Review the plan: count of add/change/destroy; flag every `destroy` and `-/+ replace` to the user with the reason.
 
 ## Apply
-Only via CI/CD with approval, or with explicit user approval in this conversation (see `devops-core`). Apply the saved plan file (`terraform apply tfplan`), never `-auto-approve` by hand.
+Only via CI/CD with approval, or with explicit user approval in this conversation (see `devops-core`). Apply the saved plan file (`terraform apply tfplan`), never `-auto-approve` by hand. Also ask first: `init -migrate-state`/`-force-copy` (rewrite remote state), and `output -json`/`-raw`, `show -json`, `state pull` (print sensitive values).
 
 ## Do not
 Local state for shared infra · unpinned providers/modules · `count` with lists that change order · secrets in tfvars/outputs · huge single state · `terraform state rm`/`taint` as first fix · editing resources in console · `-target` as normal workflow.

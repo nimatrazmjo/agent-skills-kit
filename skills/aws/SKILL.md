@@ -6,7 +6,7 @@ description: AWS best practices aligned with the Well-Architected Framework — 
 # AWS
 
 IaC via `terraform`/`opentofu` (or CDK/CloudFormation if the project uses them). Read-only `aws` CLI calls are fine; mutating calls need approval (`devops-core`). Always confirm account + region first: `aws sts get-caller-identity`, `AWS_REGION`.
-Secret reads (`secretsmanager get-secret-value`, `ssm get-parameter(s) --with-decryption`) put plaintext in context: ask first.
+Secret reads (`secretsmanager get-secret-value`, `ssm get-parameter(s) --with-decryption`, `sts assume-role`, `ecr get-login-password`, Lambda and ECS task definitions with environment variables) put plaintext in context: ask first.
 
 ## Accounts and identity
 - Separate accounts per environment (and for security/logging) under AWS Organizations; guardrails with SCPs (principals) and RCPs (resources, data perimeter); centralized root access for member accounts; IAM Identity Center for humans.

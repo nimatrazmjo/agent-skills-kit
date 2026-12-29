@@ -28,6 +28,7 @@ Run `ansible --version` first.
 - YAML booleans `true/false`; no `yes/no`.
 
 ## Secrets
+- `ansible-vault view/decrypt` and `ansible-inventory --list/--host` print decrypted secrets: ask first.
 - Ansible Vault (`ansible-vault encrypt_string`) or lookup from secret manager/Vault. `no_log: true` on tasks handling secrets.
 - Vault password from a file/script outside the repo or CI secret.
 

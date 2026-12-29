@@ -6,7 +6,7 @@ description: Google Cloud best practices aligned with the Google Cloud Well-Arch
 # Google Cloud
 
 IaC via `terraform`/`opentofu` (google provider; Cloud Foundation Fabric / terraform-google-modules if used). Read-only `gcloud` fine; mutating calls need approval (`devops-core`). Confirm first: `gcloud config list` (account + project).
-Secret reads (`gcloud secrets versions access`) put plaintext in context: ask first.
+Secret reads (`gcloud secrets versions access`, `gcloud auth print-access-token`) put plaintext in context: ask first. `bq` writes (`rm`, `load`, DML/DDL queries) need approval; check cost with `bq query --dry_run`.
 
 ## Hierarchy
 - Organization -> folders (env or business unit) -> projects per workload+environment. Org policies for guardrails (e.g. disable SA key creation, restrict regions, no external IPs on VMs, uniform bucket access).

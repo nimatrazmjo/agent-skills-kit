@@ -12,7 +12,8 @@ Never run these against a real (non-local) environment without the user's explic
 - `kubectl apply|delete|edit|patch|scale|rollout restart|drain`, `helm install|upgrade|uninstall|rollback`
 - `ansible-playbook` without `--check`, ad-hoc `ansible`, `ansible-pull`
 - database migrations (`alembic upgrade`, `prisma migrate deploy`, `manage.py migrate`, ...)
-- printing secret values (`kubectl get secret -o yaml`, `aws secretsmanager get-secret-value`, `az keyvault secret show`, `gcloud secrets versions access`): they land in the transcript
+- printing secret values (`kubectl get secret -o yaml`, `aws secretsmanager get-secret-value`, `az keyvault secret show`, `gcloud secrets versions access`, app settings, access tokens, `terraform output -json`/`state pull`, `helm get values`, `docker compose config`): they land in the transcript
+- pushing release tags, triggering pipelines, `kubectl exec/cp/debug`, `bq` writes
 - `argocd app sync|delete`, cloud CLI create/delete/update (`aws`, `az`, `gcloud`)
 - `docker push`, `docker system prune`, deleting volumes
 Allowed without asking: read-only commands (`plan`, `validate`, `lint`, `template`, `diff`, `--check`, `get`, `describe`, `logs`), unless they print secrets. `--check` still runs tasks marked `check_mode: false`: look for them first.
