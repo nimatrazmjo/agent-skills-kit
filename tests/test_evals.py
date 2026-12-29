@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -77,3 +78,22 @@ def test_prepare_and_checks() -> None:
         assert fails == ["src/Spin.tsx match forbidden /Spinner/", "package.json changed"]
     finally:
         shutil.rmtree(repo, ignore_errors=True)
+
+
+def test_prepare_leaves_overlay_uncommitted() -> None:
+    repo, before = ev.prepare({"id": "r", "fixture": "nest-review"})
+    try:
+        status = subprocess.run(["git", "-C", str(repo), "status", "--short"], capture_output=True, text=True).stdout
+        assert "src/modules/" in status
+        assert "src/modules/orders/orders.service.ts" in before
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)
+
+
+def test_run_verify_reports_failing_command(tmp_path: Path) -> None:
+    ok = [sys.executable, "-c", "pass"]
+    bad = [sys.executable, "-c", "raise SystemExit(3)"]
+    fails = ev.run_verify({"verify": [ok, bad, ["no-such-command-xyz"]]}, tmp_path)
+    assert len(fails) == 2
+    assert "exit 3" in fails[0]
+    assert "could not run" in fails[1]

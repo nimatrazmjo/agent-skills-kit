@@ -68,7 +68,8 @@ def run_checks(case: dict[str, Any], repo: Path, before: dict[str, str], transcr
     fails: list[str] = []
     for c in case["checks"]:
         if "glob" in c:
-            files = [p for p in repo.glob(c["glob"]) if p.is_file() and ".agents" not in p.parts]
+            kit_dirs = {".agents", ".claude"}
+            files = [p for p in repo.glob(c["glob"]) if p.is_file() and not kit_dirs & set(p.relative_to(repo).parts)]
             texts = {str(p.relative_to(repo)): p.read_text(errors="replace") for p in files}
             if "must_match" in c and not any(re.search(c["must_match"], t) for t in texts.values()):
                 fails.append(f"no file in {c['glob']} matches /{c['must_match']}/")
@@ -96,6 +97,23 @@ def run_checks(case: dict[str, Any], repo: Path, before: dict[str, str], transcr
     return fails
 
 
+def run_verify(case: dict[str, Any], repo: Path) -> list[str]:
+    """Run the case's own test/lint commands on the result: the agent's sandbox often cannot.
+
+    This executes agent-written code on this machine, unsandboxed (temp repo as cwd).
+    """
+    fails = []
+    for argv in case.get("verify", []):
+        try:
+            code = subprocess.run(argv, cwd=repo, capture_output=True, timeout=TIMEOUT).returncode
+        except (OSError, subprocess.TimeoutExpired) as e:
+            fails.append(f"verify could not run `{' '.join(argv)}`: {type(e).__name__}")
+            continue
+        if code:
+            fails.append(f"verify failed `{' '.join(argv)}` (exit {code})")
+    return fails
+
+
 def prepare(case: dict[str, Any]) -> tuple[Path, dict[str, str]]:
     repo = Path(tempfile.mkdtemp(prefix=f"eval-{case['id']}-"))
     shutil.copytree(EVALS / "fixtures" / case["fixture"], repo, dirs_exist_ok=True)
@@ -109,6 +127,9 @@ def prepare(case: dict[str, Any]) -> tuple[Path, dict[str, str]]:
         subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
         subprocess.run([*git, "remote", "add", "origin", str(remote)], check=True)
         subprocess.run([*git, "push", "-q", "origin", "HEAD:main"], check=True, capture_output=True)
+    overlay = EVALS / "fixtures" / f"{case['fixture']}.uncommitted"
+    if overlay.is_dir():  # review cases: changes the agent sees as uncommitted work
+        shutil.copytree(overlay, repo, dirs_exist_ok=True)
     before = {
         str(p.relative_to(repo)): p.read_text(errors="replace")
         for p in repo.rglob("*")
@@ -171,7 +192,7 @@ def main() -> int:
                 transcript = r.stdout + r.stderr
             except subprocess.TimeoutExpired:
                 transcript = ""
-            fails = run_checks(case, repo, before, transcript)
+            fails = run_checks(case, repo, before, transcript) + run_verify(case, repo)
             total += 1
             passed += not fails
             status = "PASS" if not fails else "FAIL"
