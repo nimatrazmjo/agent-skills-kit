@@ -12,7 +12,7 @@ Details: load skills `opentofu` + `terraform` + `devops-core`. All Terraform rul
 MUST
 - Follow the folder layout in skill `terraform` `references/structure.md`.
 - Check `tofu version`; use OpenTofu-only features (state encryption, `.tofu` files, newer language features) only when the version supports them.
-- State encryption with a KMS key provider and a documented key-rotation/fallback plan.
+- State encryption: keep what exists; add or change only when asked, never while `terraform` still reads the state. If enabled: document key rotation/fallback; no literal passphrase or key in code.
 - Commit the OpenTofu `.terraform.lock.hcl` (registry.opentofu.org hashes).
 - Migration from Terraform: back up state; `tofu plan` must be a no-op before switching CI.
 

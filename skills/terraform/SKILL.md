@@ -11,7 +11,7 @@ Also install HashiCorp's official skills for deeper guidance: `hashicorp/agent-s
 For OpenTofu projects use the `opentofu` skill (same rules + differences).
 
 ## Layout
-Full tree and dependency rules: `references/structure.md`.
+Full tree and dependency rules: `references/structure.md`. New repos only; existing repos keep their layout (no restructuring or state moves unless asked).
 - One root module (state) per environment and per blast-radius area (network, data, app). Small states.
 - Standard file names: `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf`, `providers.tf`, `locals.tf`, `data.tf`.
 - Workspaces only for identical short-lived copies; separate directories for real environments.
@@ -42,14 +42,18 @@ Commit `.terraform.lock.hcl`. Pin module versions (`version = "x.y.z"` or `?ref=
 - No hard-coded IDs/regions/account numbers; use variables and data sources.
 - Secrets: read from secret manager via data source or ephemeral resources (1.10+) with write-only arguments (1.11+); never in `.tfvars` committed.
 
-## Validate (read-only, no approval needed)
+## Validate (no approval needed)
+Per affected root module, not the repo root. A `modules/` change affects every env that uses it.
 ```
 terraform fmt -recursive -check
-terraform init -backend=false && terraform validate
 tflint --recursive
 checkov -d .   (or trivy config .)
-terraform plan -out=tfplan   # needs credentials; read-only
+terraform -chdir=<root> init && terraform -chdir=<root> validate
+terraform -chdir=<root> plan -out=tfplan   # needs credentials
 ```
+- No credentials: `init -backend=false` + `validate` only (`plan` fails after it on backend projects); report that plan was skipped.
+- `plan` changes no infrastructure but runs provider code and `external` data sources: never plan untrusted PRs with privileged credentials (CI: read-only OIDC role).
+- Saved plans and `show -json` output hold sensitive values in plaintext: gitignore `tfplan` / `*.tfplan`, never commit or publish them, restrict CI artifacts.
 `terraform test` is **not** read-only by default: `run` blocks default to `command = apply` and create real resources. No approval needed only when every `run` uses `command = plan` or all providers are mocked (`mock_provider`); check the `*.tftest.hcl` files first, otherwise ask.
 
 Review the plan: count of add/change/destroy; flag every `destroy` and `-/+ replace` to the user with the reason.

@@ -58,6 +58,40 @@ USER 999
 WORKDIR /app
 CMD ["fastapi", "run", "--host", "0.0.0.0", "app/main.py"]
 ```
-Django: same build; `CMD ["gunicorn", "project.wsgi", ...]` (or uvicorn/ASGI); run `collectstatic` in the build stage.
-Static FE (Angular/React): build stage with Node, final stage nginx-unprivileged (or similar) serving the build output with SPA fallback.
+Django: same build; `CMD ["gunicorn", "project.wsgi", ...]` (or uvicorn/ASGI). After the last `uv sync` in the build stage:
+```dockerfile
+# inline dummy value for this one command; never `ENV SECRET_KEY`
+RUN SECRET_KEY=build-only /app/.venv/bin/python manage.py collectstatic --noinput
+```
+Gunicorn/uvicorn don't serve static files: keep the project's way (WhiteNoise, reverse proxy, object storage).
+
+Static FE (Angular/React): Node build stage, nginx-unprivileged runtime (port 8080, UID 101).
+```dockerfile
+# syntax=docker/dockerfile:<x.y.z>
+FROM node:<x.y.z>-slim AS build
+COPY --from=ghcr.io/pnpm/pnpm:<x.y.z> /opt/pnpm /opt/pnpm
+RUN ln -s /opt/pnpm/pnpm /usr/local/bin/pnpm
+WORKDIR /app
+COPY pnpm-lock.yaml package.json ./
+RUN pnpm install --frozen-lockfile
+COPY . .
+RUN pnpm run build
+
+FROM nginxinc/nginx-unprivileged:<x.y.z>-alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+# output dir: Vite `dist/`, Angular `dist/<app>/browser/`
+COPY --from=build /app/dist /usr/share/nginx/html
+USER 101
+EXPOSE 8080
+```
+```nginx
+server {
+  listen 8080;
+  root /usr/share/nginx/html;
+  location = /config.json { add_header Cache-Control "no-cache"; }
+  location / { try_files $uri $uri/ /index.html; }
+}
+```
+Build-time values (`VITE_*`, Angular `environment.ts`) are baked into the bundle, so a retagged rc would keep rc settings. Per-environment values: the app fetches `/config.json` at startup, mounted at deploy time (Compose volume, ConfigMap). Public values only.
+
 (Fill each `<x.y.z>` with an exact, existing version: Node = `.nvmrc`, Python = `.python-version`, pnpm = `packageManager`, uv = the CI `setup-uv` version. Check that a tag exists with `docker buildx imagetools inspect <image>:<tag>`. Never invent versions.)
