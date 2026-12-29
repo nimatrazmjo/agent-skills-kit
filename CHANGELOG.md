@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - `npx skills` install commands and skill groups (`.claude-plugin/marketplace.json`).
 
 ### Fixed
+- Freshness workflow closes its issue when facts are current, and fails on a script crash instead of overwriting the issue.
 - `backend-core` and `dev-workflow` were invisible to `npx skills` (invalid YAML frontmatter).
 
 ## [0.5.0] - 2026-12-29
