@@ -165,3 +165,129 @@ prefix_rule(
     match = ["gh workflow run deploy.yml"],
     not_match = ["gh workflow list"],
 )
+
+prefix_rule(
+    pattern = ["ansible-vault", ["view", "decrypt"]],
+    decision = "prompt",
+    justification = "Prints decrypted secrets.",
+    match = ["ansible-vault view vault.yml"],
+)
+
+prefix_rule(
+    pattern = ["ansible-inventory", ["--list", "--host"]],
+    decision = "prompt",
+    justification = "Prints decrypted secrets.",
+    match = ["ansible-inventory --list"],
+)
+
+prefix_rule(
+    pattern = ["argocd", ["appset", "proj"], ["create", "delete", "edit", "set"]],
+    decision = "prompt",
+    justification = "Changes what Argo CD may deploy.",
+    match = ["argocd appset delete web"],
+)
+
+prefix_rule(
+    pattern = ["aws", "sts", ["assume-role", "get-session-token", "get-federation-token"]],
+    decision = "prompt",
+    justification = "Prints credentials.",
+    match = ["aws sts get-session-token"],
+)
+
+prefix_rule(
+    pattern = ["aws", "ecr", "get-login-password"],
+    decision = "prompt",
+    justification = "Prints a token.",
+    match = ["aws ecr get-login-password"],
+)
+
+prefix_rule(
+    pattern = ["aws", "lambda", ["get-function", "get-function-configuration"]],
+    decision = "prompt",
+    justification = "Prints environment variables.",
+    match = ["aws lambda get-function --function-name f"],
+)
+
+prefix_rule(
+    pattern = ["aws", "ecs", "describe-task-definition"],
+    decision = "prompt",
+    justification = "Prints environment variables.",
+    match = ["aws ecs describe-task-definition --task-definition web"],
+)
+
+prefix_rule(
+    pattern = ["az", "account", "get-access-token"],
+    decision = "prompt",
+    justification = "Prints a token.",
+    match = ["az account get-access-token"],
+)
+
+prefix_rule(
+    pattern = ["az", "acr", "credential", "show"],
+    decision = "prompt",
+    justification = "Prints a secret.",
+    match = ["az acr credential show -n reg"],
+)
+
+prefix_rule(
+    pattern = ["gcloud", "auth", ["print-access-token", "print-identity-token"]],
+    decision = "prompt",
+    justification = "Prints a token.",
+    match = ["gcloud auth print-access-token"],
+)
+
+prefix_rule(
+    pattern = ["kubectl", ["exec", "cp", "debug"]],
+    decision = "prompt",
+    justification = "Runs inside a cluster or copies its files.",
+    match = ["kubectl exec web-1 -- sh"],
+)
+
+prefix_rule(
+    pattern = ["bq", ["rm", "mk", "load", "cp", "insert", "update", "extract", "truncate"]],
+    decision = "prompt",
+    justification = "Changes BigQuery data.",
+    match = ["bq rm ds.table"],
+)
+
+prefix_rule(
+    pattern = ["helm", ["test", "get"]],
+    decision = "prompt",
+    justification = "Runs pods in the cluster, or prints release values.",
+    match = ["helm get values web"],
+)
+
+prefix_rule(
+    pattern = ["terraform", ["output", "show"], ["-json", "-raw"]],
+    decision = "prompt",
+    justification = "Prints sensitive values.",
+    match = ["terraform output -json"],
+)
+
+prefix_rule(
+    pattern = ["terraform", "state", "pull"],
+    decision = "prompt",
+    justification = "Prints the whole state.",
+    match = ["terraform state pull"],
+)
+
+prefix_rule(
+    pattern = ["docker", "compose", "config"],
+    decision = "prompt",
+    justification = "Prints the resolved environment.",
+    match = ["docker compose config"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", ["--tags", "--follow-tags"]],
+    decision = "prompt",
+    justification = "Tags can trigger a release.",
+    match = ["git push --tags"],
+)
+
+prefix_rule(
+    pattern = ["glab", "ci", ["run", "trigger"]],
+    decision = "prompt",
+    justification = "Starts a pipeline that may deploy.",
+    match = ["glab ci run"],
+)

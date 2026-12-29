@@ -6,7 +6,7 @@ description: Azure best practices aligned with the Well-Architected Framework an
 # Azure
 
 IaC via `terraform`/`opentofu` (azurerm/azapi) or Bicep if the project uses it. Read-only `az` calls fine; mutating calls need approval (`devops-core`). Confirm first: `az account show` (tenant + subscription).
-Secret reads (`az keyvault secret show`, `... keys list`, `list-connection-strings`) put plaintext in context: ask first.
+Secret reads (`az keyvault secret show`, `... keys list`, `list-connection-strings`, app settings, `acr credential show`, `account get-access-token`) put plaintext in context: ask first.
 
 ## Organization
 - Management groups -> subscriptions per environment/workload (landing zones). Azure Policy at management-group level for guardrails (allowed regions, required tags, deny public IPs where needed).

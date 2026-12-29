@@ -329,3 +329,88 @@ def test_ask_migrations(cmd: str) -> None:
 )
 def test_allow_after_hardening(cmd: str) -> None:
     assert guard.decide(cmd, ROOT) is None, cmd
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "ansible-vault view group_vars/all/vault.yml",
+        "ansible-vault decrypt secrets.yml",
+        "ansible-inventory -i inventories/prod --list",
+        "ansible-inventory --host web1",
+        "argocd appset create set.yaml",
+        "argocd appset delete web",
+        "argocd proj add-destination prod https://k8s ns",
+        "aws sts assume-role --role-arn arn:aws:iam::1:role/x --role-session-name s",
+        "aws sts get-session-token",
+        "aws ecr get-login-password --region eu-west-1",
+        "aws lambda get-function-configuration --function-name f",
+        "aws ecs describe-task-definition --task-definition web",
+        "az webapp config appsettings list -g rg -n app",
+        "az functionapp config appsettings list -g rg -n app",
+        "az webapp config connection-string list -g rg -n app",
+        "az storage account show-connection-string -n acct",
+        "az cosmosdb keys list --type connection-strings -n c -g rg",
+        "az cosmosdb list-connection-strings -n c -g rg",
+        "az acr credential show -n reg",
+        "az account get-access-token",
+        "gcloud auth print-access-token",
+        "gcloud auth print-identity-token",
+        "kubectl config view --raw",
+        "kubectl exec -it web-1 -- sh",
+        "kubectl cp web-1:/etc/app ./app",
+        "kubectl debug node/n1 -it --image=busybox",
+        "bq rm -f ds.table",
+        "bq --project_id p load ds.t gs://b/f.csv",
+        "bq query --use_legacy_sql=false 'DELETE FROM ds.t WHERE true'",
+        'bq query "drop table ds.t"',
+        "helm test web",
+        "helm get values web",
+        "terraform init -migrate-state",
+        "tofu init -force-copy",
+        "terraform output -json",
+        "terraform output -raw db_password",
+        "terraform show -json tfplan",
+        "terraform state pull",
+        "docker compose config",
+        "git push --tags",
+        "git push origin v1.2.3",
+        "git push origin refs/tags/release-1",
+        "git push --follow-tags origin main",
+        "glab ci run",
+    ],
+)
+def test_panel_review_gaps_ask(cmd: str, tmp_path: Path) -> None:
+    d = guard.decide(cmd, tmp_path)
+    assert d is not None and d[0] == "ask", cmd
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "ansible-vault encrypt_string hello",
+        "ansible-inventory --graph",
+        "argocd appset get web",
+        "argocd proj list",
+        "aws sts get-caller-identity",
+        "aws ecs describe-services --cluster c --services web",
+        "az deployment group what-if -g rg --template-file main.bicep",
+        "az bicep build --file main.bicep",
+        "az bicep lint --file main.bicep",
+        "az webapp show -g rg -n app",
+        "kubectl config view",
+        "bq ls",
+        "bq show ds.t",
+        "bq query --use_legacy_sql=false 'SELECT updated_at FROM ds.t'",
+        "bq query --dry_run 'DELETE FROM ds.t WHERE true'",
+        "terraform output",
+        "terraform show",
+        "terraform init",
+        "docker compose config --quiet",
+        "docker compose config --services",
+        "git push origin main",
+        "git push -u origin fix/v2-rollout",
+    ],
+)
+def test_panel_review_safe_commands_pass(cmd: str, tmp_path: Path) -> None:
+    assert guard.decide(cmd, tmp_path) is None, cmd
