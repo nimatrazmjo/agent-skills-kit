@@ -14,6 +14,7 @@ MUST
 - Type every function (incl. `-> None`); code passes `mypy --strict`.
 - Parse untrusted data with Pydantic models (FastAPI) or DRF serializers (Django); internal data as frozen dataclasses.
 - Specific exceptions, `raise ... from e`; timezone-aware datetimes; `logging`, not `print`.
+- Readable for human review: intent-revealing names, guard clauses, comments say why; no abstraction without a present need (skill `dev-workflow`).
 - uv only: `uv add`, `uv sync --locked`, `uv run`. Commit `uv.lock`.
 - Before done: `uv run ruff format --check . && uv run ruff check . && uv run mypy . && uv run lint-imports && uv run pytest`.
 

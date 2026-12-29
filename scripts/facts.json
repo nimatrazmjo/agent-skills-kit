@@ -16,6 +16,6 @@
     {"id": "django", "source": "eol-supported:django", "stated": ["5.2", "6.0", "6.1"], "files": ["skills/django"]},
     {"id": "actions-checkout", "source": "github:actions/checkout", "stated": "v7.0.1", "files": ["skills/renovate"]},
     {"id": "nestjs", "source": "npm:@nestjs/core", "stated": "12.8.0", "files": ["skills/nestjs"]},
-    {"id": "fastapi", "source": "pypi:fastapi", "stated": "0.170.2", "files": ["skills/fastapi"]}
+    {"id": "fastapi", "source": "pypi:fastapi", "stated": "0.170.3", "files": ["skills/fastapi"]}
   ]
 }

@@ -7,7 +7,7 @@ description: Angular (v21+, supported versions only) patterns — standalone com
 
 Folder layout (feature-based, core/shared/features, tests in `test/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
 
-**Builds on `typescript`** (strict+, no `any`/casts, Zod at boundaries, typescript-eslint, Prettier, pnpm). Load it too. Loading-state policy: `frontend-core` (skeleton, never a spinner).
+**Builds on `typescript`** (strict+, no `any`/casts, Zod at boundaries, typescript-eslint, Prettier, pnpm). Load it too. Same for `frontend-core`. If a skill named here is not installed, say so. Loading-state policy: `frontend-core` (skeleton, never a spinner).
 
 ## Version first (team policy: supported versions, stable APIs only)
 Read `@angular/core` in package.json.

@@ -1,6 +1,6 @@
 ---
 name: dev-workflow
-description: The engineering loop for any non-trivial change - clarify, plan, branch, test first, implement in small steps, verify with real command output, open a reviewable PR, handle review. Use for a non-trivial change within one layer or project, or when asked to "implement" or "open a PR" (several layers or repos: orchestrator).
+description: The engineering loop for any non-trivial change - clarify, plan, branch, test first, implement in small steps, verify with real command output, open a reviewable PR, handle review. Use for a non-trivial change within one layer or project, or when asked to "implement" or "open a PR" (several layers or repos, use orchestrator).
 ---
 
 # Development workflow
@@ -33,6 +33,17 @@ Work like an engineer on a team: every claim backed by a command you ran, every 
 - No new dependency without the native-first check (AGENTS.md).
 - Keep the plan updated as you learn; tell the user when scope changes.
 
+### Readable code (a human reviews it)
+1. Write the simplest code that meets the requirement, keeping types, validation, security, error handling and tests. YAGNI beats SOLID.
+2. Add an interface, layer or pattern only for a present need (several implementations, or an I/O boundary to fake); name the reason in the PR.
+3. Group what changes for the same reason. Prefer a few cohesive functions with simple interfaces over chains of one-use helpers.
+4. Keep business logic free of I/O where practical; pass dependencies in.
+5. Follow framework and neighbouring conventions, unless they break a rule here or a security rule: then say so, don't silently rewrite.
+6. Names state domain intent (`overdueInvoices`, not `data`; booleans `is/has/can`). Comments say why, never narrate the code or the edit. Guard clauses first.
+7. Merge duplication when the copies must change together, usually by the third one.
+
+On a clash: correctness and security > project conventions > simplicity > design principles. Size and complexity limits are warning signs: never split cohesive code just to pass one; disable it on that line with the reason.
+
 ## 6. Verify (evidence, not belief)
 Run, in this order, and read the output:
 1. Format + lint on changed files (the post-edit hook does this per file; fix what it reports).
@@ -54,12 +65,14 @@ Title in Conventional Commits form. Body:
 <problem / issue link: Closes #123>
 ## How
 <key decisions; link ADR if any>
+## Review order
+<start at X; risky: Y; mechanical: Z>
 ## Verification
 <commands run + result; screenshots for UI>
 ## Risk / rollback
 <migrations, flags, config; how to revert>
 ```
-Keep PRs small (aim < 400 changed lines excluding generated files). Split otherwise.
+Keep PRs small (aim < 400 changed lines excluding generated files). Split otherwise. Put refactors, renames and generated files in separate commits (separate PRs if large).
 
 ## 9. Review feedback
 - Address every comment: fix it, or reply with the reason. Push fixes as new commits (no force-push during review unless the team asks).

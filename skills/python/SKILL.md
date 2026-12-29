@@ -44,12 +44,16 @@ Type hints aren't enforced at runtime. Parse untrusted data (HTTP bodies, env, f
 target-version = "py314"                # match requires-python
 line-length = 100
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "N", "S", "PT", "ANN", "TC", "PL", "DTZ", "ASYNC"]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "N", "S", "PT", "ANN", "TC", "PL", "DTZ", "ASYNC", "C90", "ERA"]
 ignore = ["PLR0913"]
+[tool.ruff.lint.mccabe]
+max-complexity = 10
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "ANN", "PLR2004"]
 ```
 `ruff format` (formatter) + `ruff check --fix`. No black/isort/flake8 alongside ruff.
+
+`C90` (complexity) and `ERA` (commented-out code) go into **new** projects; in an existing one ask first. `PL` size limits stay at ruff defaults. A justified exception is `# noqa: <code>` with a reason.
 
 ## Code rules
 - Errors: specific exception classes; never bare `except:`; `raise ... from e` when re-raising.

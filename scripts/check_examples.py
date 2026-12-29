@@ -89,7 +89,8 @@ def main() -> int:
     if do_py:
         missing += assemble(PY_LANGS, EX / "py")
         uv = ["uv", "run", "--locked", "--group", "examples", "--project", str(ROOT)]
-        ok = run([*uv, "ruff", "check", "--select", "E,W,F,I,B,UP,SIM,C4,RUF", "--ignore", "E501", "py"], EX) and ok
+        rules = "E,W,F,I,B,UP,SIM,C4,RUF,C90,ERA"
+        ok = run([*uv, "ruff", "check", "--select", rules, "--ignore", "E501", "py"], EX) and ok
         ok = run([*uv, "mypy", "--strict", "py"], EX) and ok
     for m in missing:
         print(f"error: no prelude for block {m}")

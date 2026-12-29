@@ -2,7 +2,7 @@
 """Lint the kit's skills, rules and agents. Exit 1 on any problem.
 
 Checks
-  skills  : frontmatter name == folder, description 1..1024 chars and says when to use it ("Use"),
+  skills  : frontmatter name == folder, description is valid YAML, 1..1024 chars and says when to use it ("Use"),
             SKILL.md <= 500 lines, every references/*.md is mentioned in its SKILL.md
   rules   : frontmatter keys, stack is a known stack, body <= 35 lines, names the skill(s) to load
   agents  : frontmatter name == file name, description present
@@ -33,6 +33,13 @@ def front(p: Path) -> tuple[dict[str, str], str] | None:
     return {k.strip(): v.strip() for k, v in meta.items()}, m.group(2)
 
 
+def yaml_unsafe(value: str) -> bool:
+    """True if an unquoted frontmatter value is not a plain YAML string (`npx skills` then skips the skill)."""
+    if value[:1] in {'"', "'"}:
+        return False
+    return ": " in value or " #" in value or value.endswith(":") or value[:1] in set("[]{}&*!|>%@`,#")
+
+
 def main() -> int:
     errors: list[str] = []
     skills = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
@@ -47,6 +54,8 @@ def main() -> int:
         if meta.get("name") != name:
             errors.append(f"{p}: name {meta.get('name')!r} != folder {name!r}")
         desc = meta.get("description", "")
+        if yaml_unsafe(desc):
+            errors.append(f"{p}: description is not a plain YAML string (no ': ' or ' #'); npx skills skips it")
         if not 1 <= len(desc) <= 1024:
             errors.append(f"{p}: description length {len(desc)} (1..1024)")
         if "Use " not in desc and "use " not in desc:

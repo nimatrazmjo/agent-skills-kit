@@ -1,6 +1,6 @@
 ---
 name: backend-core
-description: Framework-neutral backend rules (layering, validation, errors, auth, data access, config, logging, testing). Use together with the nestjs, fastapi, or django skill for any backend work: endpoints, services, auth, permissions, database access, API security.
+description: Framework-neutral backend rules (layering, validation, errors, auth, data access, config, logging, testing). Use together with the nestjs, fastapi, or django skill for any backend work (endpoints, services, auth, permissions, database access, API security).
 ---
 
 # Backend Core

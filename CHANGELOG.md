@@ -2,6 +2,17 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [SemVer](https://semver.org/). Installed projects record the kit version in `.agents/agent-skills-kit.json`.
 
+## [Unreleased]
+
+### Added
+- Readable-code rules in `dev-workflow`, a readability item in `kit-review`, "Review order" in the PR template.
+- ESLint and ruff complexity/size limits for new projects (`typescript`, `python`).
+- `npx skills` install commands and skill groups (`.claude-plugin/marketplace.json`).
+
+### Fixed
+- Freshness workflow closes its issue when facts are current, and fails on a script crash instead of overwriting the issue.
+- `backend-core` and `dev-workflow` were invisible to `npx skills` (invalid YAML frontmatter).
+
 ## [0.5.0] - 2026-12-29
 
 ### Added

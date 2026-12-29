@@ -25,19 +25,35 @@ jobs:
         run: |
           set +e
           python3 scripts/check_freshness.py > report.md
-          echo "drift=$?" >> "$GITHUB_OUTPUT"
+          code=$?
           cat report.md
+          # a crash also exits non-zero: fail the job instead of overwriting the issue with its output
+          if [ "$code" != 0 ] && ! grep -q '^## Skill freshness' report.md; then
+            exit 1
+          fi
+          echo "drift=$code" >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Open or update the freshness issue
         if: steps.check.outputs.drift != '0'
         run: |
           title="Skill freshness report"
-          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          number=$(gh issue list --state open --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
           if [ -n "$number" ]; then
             gh issue edit "$number" --body-file report.md
           else
             gh issue create --title "$title" --body-file report.md
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+      - name: Close the freshness issue when all facts are current
+        if: steps.check.outputs.drift == '0'
+        run: |
+          title="Skill freshness report"
+          number=$(gh issue list --state open --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue close "$number" --comment "All facts current."
           fi
         env:
           GH_TOKEN: ${{ github.token }}

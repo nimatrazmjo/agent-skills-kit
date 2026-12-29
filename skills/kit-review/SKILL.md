@@ -29,6 +29,7 @@ Review the diff, not the whole codebase. Report findings ranked by severity: **b
 9. **Tests**: acceptance criteria and every contract error status covered at the right level (skill `testing`); bug fixes have a regression test; tests assert behaviour, not implementation; no `.only`/`skip`, no sleeps.
 10. **Dependencies**: each new package justified (native, framework and existing-package options checked); frontend runtime packages approved by the user; no second package for the same job.
 11. **Structure**: files in the right folder per `references/structure.md`; no cross-feature/cross-module deep imports; boundary lint (eslint-plugin-boundaries / import-linter) passes.
-12. **Scope**: unrelated changes, dead code, debug logs.
+12. **Readability**: can a newcomer follow each changed function without the chat? Flag vague names, deep nesting, comments that narrate, one-use helper chains, and interfaces or options with no present need (skill `dev-workflow`, Readable code).
+13. **Scope**: unrelated changes, dead code, debug logs.
 
 Do not report style that the linter/formatter already enforces.
