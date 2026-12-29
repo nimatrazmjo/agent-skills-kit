@@ -7,7 +7,7 @@ description: React 19+ patterns — function components, hooks rules, state plac
 
 Folder layout (feature-based, Next.js variant, tests in `test/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
 
-**Builds on `typescript`** (strict+, no `any`/casts, Zod at boundaries, typescript-eslint, Prettier, pnpm, Vitest). Load it too. `.tsx` only, no `.jsx`. Loading-state policy: `frontend-core` (skeleton, never a spinner).
+**Builds on `typescript`** (strict+, no `any`/casts, Zod at boundaries, typescript-eslint, Prettier, pnpm, Vitest). Load it too. Same for `frontend-core`. If a skill named here is not installed, say so. `.tsx` only, no `.jsx`. Loading-state policy: `frontend-core` (skeleton, never a spinner).
 
 First check package.json: `react` version, `next` (App Router if `app/` dir), React Compiler (`babel-plugin-react-compiler`), data lib (`@tanstack/react-query`, `swr`), form lib (`react-hook-form`), state lib (`zustand`, `redux`). Follow what the project already uses; if a data/form/state lib is missing, don't add it: use the native way below or ask. Built-ins before packages: tables in `typescript` + `frontend-core`. Use the newest stable API of that React version (table below).
 

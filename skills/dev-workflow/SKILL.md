@@ -1,6 +1,6 @@
 ---
 name: dev-workflow
-description: The engineering loop for any non-trivial change - clarify, plan, branch, test first, implement in small steps, verify with real command output, open a reviewable PR, handle review. Use for a non-trivial change within one layer or project, or when asked to "implement" or "open a PR" (several layers or repos: orchestrator).
+description: The engineering loop for any non-trivial change - clarify, plan, branch, test first, implement in small steps, verify with real command output, open a reviewable PR, handle review. Use for a non-trivial change within one layer or project, or when asked to "implement" or "open a PR" (several layers or repos, use orchestrator).
 ---
 
 # Development workflow

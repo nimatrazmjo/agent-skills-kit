@@ -7,7 +7,7 @@ description: Django and Django REST Framework patterns — apps per domain, mode
 
 Folder layout (apps per domain; hexagonal for complex apps; tests in `tests/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
 
-**Builds on `python`** (mypy --strict, ruff, uv, pytest). Load it too.
+**Builds on `python`** (mypy --strict, ruff, uv, pytest). Load it too. Also load `backend-core`. If a skill named here is not installed, say so.
 
 Check: `django` version, `djangorestframework`, `drf-spectacular`, `django-filter`, `pytest-django`, settings layout. Follow what exists.
 

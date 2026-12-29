@@ -7,7 +7,7 @@ description: NestJS backend patterns — feature modules, thin controllers, serv
 
 Folder layout (modular; hexagonal for complex modules; tests in `test/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
 
-**Builds on `typescript`** (strict+, no `any`/casts, typescript-eslint, Prettier, pnpm). Load it too.
+**Builds on `typescript`** (strict+, no `any`/casts, typescript-eslint, Prettier, pnpm). Load it too. Also load `backend-core`. If a skill named here is not installed, say so.
 
 Check package.json: `@nestjs/core` version, ORM (`@prisma/client`, `typeorm`, `@mikro-orm/*`, `mongoose`), `@nestjs/swagger`, `@nestjs/config`. Follow what exists.
 

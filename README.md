@@ -2,6 +2,39 @@
 
 One source of skills/rules for Claude Code, GitHub Copilot, OpenAI Codex, Google Antigravity, with an orchestrator for full-stack + DevOps work.
 
+## Install
+
+Two ways:
+
+| Use | Gets | Needs |
+|---|---|---|
+| `npx skills` | only the skills you pick | Node 22.20+ |
+| `sync.py` (below) | skills, path rules, guard hooks, subagents, `AGENTS.md`, stack auto-detection | this repo cloned, Python 3.12+ |
+
+**`npx skills` installs no rules, guard hooks or subagents, so nothing blocks risky commands.** It does not resolve dependencies either: pick a whole set below.
+
+```bash
+# browse and pick
+npx skills add nimatrazmjo/agent-skills-kit
+
+# DevOps
+npx skills add nimatrazmjo/agent-skills-kit -a claude-code codex --skill devops-core devsecops renovate observability docker docker-compose kubernetes helm terraform opentofu ansible github-actions gitlab-ci azure-pipelines argocd aws azure gcp debugging
+
+# backend
+npx skills add nimatrazmjo/agent-skills-kit -a claude-code codex --skill orchestrator dev-workflow debugging testing kit-review api-contract project-structure typescript python backend-core database nestjs fastapi django
+
+# frontend
+npx skills add nimatrazmjo/agent-skills-kit -a claude-code codex --skill orchestrator dev-workflow debugging testing kit-review api-contract project-structure typescript frontend-core angular react
+
+# everything
+npx skills add nimatrazmjo/agent-skills-kit -a claude-code codex --skill '*'
+
+# a few skills
+npx skills add nimatrazmjo/agent-skills-kit -a claude-code codex --skill nestjs backend-core typescript
+```
+
+Add `-g` to install for your user instead of the project. Change `-a` for other agents.
+
 ## Design: layers, one skill per framework/tool
 
 | Layer | Skills | Loaded |

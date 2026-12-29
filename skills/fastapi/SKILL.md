@@ -7,7 +7,7 @@ description: FastAPI backend patterns — APIRouter per feature, Pydantic v2 sch
 
 Folder layout (modular; hexagonal for complex modules; tests in `tests/`): read `references/structure.md`. Repo-level layout: skill `project-structure`.
 
-**Builds on `python`** (mypy --strict, ruff, uv, pytest). Load it too.
+**Builds on `python`** (mypy --strict, ruff, uv, pytest). Load it too. Also load `backend-core`. If a skill named here is not installed, say so.
 
 Check pyproject: `fastapi`, `pydantic` major version (v2 assumed; if v1, stop and ask), ORM (`sqlalchemy`, `sqlmodel`, `tortoise`), `alembic`, `pydantic-settings`, test tools (`pytest`, `httpx`, `pytest-asyncio`/`anyio`).
 

@@ -7,7 +7,7 @@ description: OpenTofu (tofu CLI) — same IaC baseline as Terraform plus OpenTof
 
 Folder layout: same as `terraform` skill `references/structure.md`.
 
-**Apply every rule in the `terraform` skill** (layout, pinning, state, style, validation, plan review, approval). Replace `terraform` with `tofu` in commands. This file lists only differences.
+**Apply every rule in the `terraform` skill** (layout, pinning, state, style, validation, plan review, approval). Replace `terraform` with `tofu` in commands. This file lists only differences. If `terraform` is not installed, say so and stop: these differences alone are not enough.
 
 First: `tofu version` and the team's `required_version`. Use a feature only if the version supports it — check https://opentofu.org/docs for the version in use.
 

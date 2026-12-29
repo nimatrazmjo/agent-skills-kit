@@ -1,0 +1,79 @@
+{
+  "name": "agent-skills-kit",
+  "description": "Team coding and DevOps skills, grouped by area",
+  "owner": {
+    "name": "Nimat Razmjo"
+  },
+  "plugins": [
+    {
+      "name": "core",
+      "description": "Process skills: planning, testing, debugging, review, structure",
+      "source": "./",
+      "skills": [
+        "./skills/orchestrator",
+        "./skills/dev-workflow",
+        "./skills/debugging",
+        "./skills/testing",
+        "./skills/kit-review",
+        "./skills/api-contract",
+        "./skills/project-structure"
+      ]
+    },
+    {
+      "name": "languages",
+      "description": "TypeScript and Python rules",
+      "source": "./",
+      "skills": [
+        "./skills/typescript",
+        "./skills/python"
+      ]
+    },
+    {
+      "name": "backend",
+      "description": "NestJS, FastAPI, Django and databases",
+      "source": "./",
+      "skills": [
+        "./skills/backend-core",
+        "./skills/database",
+        "./skills/nestjs",
+        "./skills/fastapi",
+        "./skills/django"
+      ]
+    },
+    {
+      "name": "frontend",
+      "description": "Angular and React",
+      "source": "./",
+      "skills": [
+        "./skills/frontend-core",
+        "./skills/angular",
+        "./skills/react"
+      ]
+    },
+    {
+      "name": "devops",
+      "description": "Containers, IaC, CI/CD, cloud and ops",
+      "source": "./",
+      "skills": [
+        "./skills/devops-core",
+        "./skills/devsecops",
+        "./skills/renovate",
+        "./skills/observability",
+        "./skills/docker",
+        "./skills/docker-compose",
+        "./skills/kubernetes",
+        "./skills/helm",
+        "./skills/terraform",
+        "./skills/opentofu",
+        "./skills/ansible",
+        "./skills/github-actions",
+        "./skills/gitlab-ci",
+        "./skills/azure-pipelines",
+        "./skills/argocd",
+        "./skills/aws",
+        "./skills/azure",
+        "./skills/gcp"
+      ]
+    }
+  ]
+}
