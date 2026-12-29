@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Changed
+- Guard asks before more secret and token prints, `bq` and Argo CD `appset`/`proj` writes, `kubectl exec/cp/debug`, `helm test`, `terraform init -migrate-state`, tag pushes and `glab ci run`. It no longer asks for `az ... what-if` or `az bicep build/lint`.
+
 ### Fixed
 - Import-linter contracts forbade the service calls the backend layouts require, and blocked adapter wiring.
 - Django hexagonal apps: models and admin are discoverable.
