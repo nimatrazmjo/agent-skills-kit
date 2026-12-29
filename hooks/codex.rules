@@ -291,3 +291,41 @@ prefix_rule(
     justification = "Starts a pipeline that may deploy.",
     match = ["glab ci run"],
 )
+
+prefix_rule(
+    pattern = ["docker", "buildx", "imagetools", "create"],
+    decision = "prompt",
+    justification = "Writes image tags to a registry.",
+    match = ["docker buildx imagetools create -t a:1.0.0 a:1.0.0-rc.1"],
+    not_match = ["docker buildx imagetools inspect a:1.0.0"],
+)
+
+prefix_rule(
+    pattern = ["gh", "release", ["create", "delete", "delete-asset", "edit", "upload"]],
+    decision = "prompt",
+    justification = "Changes a published release; may trigger a deploy.",
+    match = ["gh release create v1.0.0"],
+    not_match = ["gh release view v1.0.0"],
+)
+
+prefix_rule(
+    pattern = ["gh", "run", "rerun"],
+    decision = "prompt",
+    justification = "Repeats a pipeline that may deploy.",
+    match = ["gh run rerun 123"],
+    not_match = ["gh run view 123"],
+)
+
+prefix_rule(
+    pattern = ["az", "pipelines", "run"],
+    decision = "prompt",
+    justification = "Starts a pipeline that may deploy.",
+    match = ["az pipelines run --name deploy"],
+)
+
+prefix_rule(
+    pattern = ["az", "aks", "get-credentials"],
+    decision = "prompt",
+    justification = "With --admin this fetches cluster-admin credentials.",
+    match = ["az aks get-credentials -g rg -n c --admin"],
+)
