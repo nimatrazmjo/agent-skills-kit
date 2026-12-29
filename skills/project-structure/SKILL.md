@@ -41,13 +41,13 @@ Rules:
 - Python services are **independent uv projects** (own `pyproject.toml`, `uv.lock`, `.python-version`); not pnpm members. Shared Python code: publish as a package or vendor; do not path-import across services.
 - Every app/package has the same script names: `build`, `dev`, `lint`, `typecheck`, `test`, `format` (Python: same names in a `Makefile`/`justfile` or documented `uv run` commands).
 - Root scripts run across the workspace: `pnpm -r --filter ./apps/web... build`, `pnpm -r test`.
-- One Dockerfile per deployable app, at `apps/<app>/Dockerfile`; build context = repo root when the app depends on `packages/*` (use `pnpm deploy --filter`).
+- One Dockerfile per deployable app, at `apps/<app>/Dockerfile`; build context = repo root when the app depends on `packages/*` (use `pnpm --filter <app> deploy`; pnpm 10+ also needs `inject-workspace-packages=true` or `--legacy`, check the installed version).
 
 ## 2. Separate repos
 Same inner layout per repo:
 ```
 frontend repo:  src/ test/ public/ Dockerfile .github/ package.json ...
-backend repo:   src/ (or app/) test(s)/ contracts/openapi.yaml Dockerfile migrations/ ...
+backend repo:   src/ (or app/) test(s)/ contracts/openapi/<service>.yaml Dockerfile migrations/ ...
 infra repo:     modules/ envs/ (Terraform) + .github/
 gitops repo:    Argo CD layout (see argocd references/structure.md)
 ```
@@ -57,7 +57,7 @@ The backend repo owns the contract; the frontend pins a version of it.
 - Folders and files: `kebab-case` (TS, Angular, YAML, Terraform modules); Python modules/packages: `snake_case`.
 - One main export per file; file name = exported symbol in kebab-case (`order-list.tsx` -> `OrderList`, Angular `order-list.ts` -> `OrderList`).
 - No generic dumping grounds: no `utils/`, `helpers/`, `common/`, `misc/` at feature level unless scoped (`shared/utils/date.ts`, one concern per file).
-- Organize by **feature/domain**, not by technical type (no top-level `components/`, `services/`, `models/` folders spanning all features).
+- Organize by **feature/domain**, not by technical type (no top-level `components/`, `services/`, `models/` folders spanning all features). Exception: a shared folder for generic cross-feature UI/utilities with no domain logic (see the stack's `references/structure.md`).
 - Barrel files (`index.ts`): only as a package/feature public API; never re-export everything in deep folders.
 
 ## 4. Tests (separate folders everywhere)
@@ -66,56 +66,7 @@ The backend repo owns the contract; the frontend pins a version of it.
 - Test helpers/factories: `test/support/` (TS), `tests/factories/` (Python). Production code never imports from test folders.
 
 ## 5. Import boundaries (lint-enforced)
-TS — `eslint-plugin-boundaries` (current rule `boundaries/dependencies`; older versions use `boundaries/element-types` — check the installed version):
-```js
-// eslint.config.mjs (excerpt) — Angular paths shown. React: app = 'src/app/**', feature = 'src/features/*',
-// shared = 'src/{components,hooks,lib,utils,types,config}/**'. Verify option names against the installed plugin version.
-import boundaries from 'eslint-plugin-boundaries';
-export default [{
-  files: ['src/**/*.ts', 'src/**/*.tsx'],
-  plugins: { boundaries },
-  settings: {
-    'boundaries/elements': [
-      { type: 'app',     pattern: 'src/app/*' , mode: 'file' },
-      { type: 'core',    pattern: 'src/app/core/**' },
-      { type: 'shared',  pattern: 'src/app/shared/**' },
-      { type: 'feature', pattern: 'src/app/features/*', capture: ['feature'] },
-    ],
-  },
-  rules: {
-    'boundaries/dependencies': ['error', {
-      default: 'disallow',
-      policies: [
-        { from: { element: { type: 'app' } },     allow: { to: { element: { type: ['core', 'shared', 'feature'] } } } },
-        { from: { element: { type: 'feature' } }, allow: { to: [
-            { element: { type: ['core', 'shared'] } },
-            { element: { type: 'feature', captured: { feature: '{{ from.element.captured.feature }}' } } } ] } },
-        { from: { element: { type: 'core' } },    allow: { to: { element: { type: 'shared' } } } },
-        { from: { element: { type: 'shared' } },  allow: { to: { element: { type: 'shared' } } } },
-      ],
-    }],
-  },
-}];
-```
-Use the same mechanism for hexagonal layers (`domain` <- `application` <- `infrastructure`/`interface`).
-
-Python — `import-linter` in `pyproject.toml`, run in CI (`uv run lint-imports`):
-```toml
-[tool.importlinter]
-root_package = "app"
-
-[[tool.importlinter.contracts]]
-name = "Feature modules are independent"
-type = "independence"
-modules = ["app.orders", "app.customers", "app.billing"]
-
-[[tool.importlinter.contracts]]
-name = "Hexagonal layers in orders"
-type = "layers"
-containers = ["app.orders"]
-layers = ["interface | infrastructure", "application", "domain"]
-```
-Cross-feature needs go through a public API (a service/port exposed by the owning module), events, or `shared`/`core` — never deep imports.
+TS: `eslint-plugin-boundaries`. Python: `import-linter` (`uv run lint-imports` in CI). Cross-feature needs go through a public API (a service/port exposed by the owning module), events, or `shared`/`core`, never deep imports. Configs for Angular, React, FastAPI and Django: [references/boundaries.md](references/boundaries.md), read only when setting up or changing boundary rules.
 
 ## 6. When adding something new — decision order
 1. Belongs to one feature/domain? -> inside that feature folder.
