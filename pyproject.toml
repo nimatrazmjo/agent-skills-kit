@@ -1,6 +1,6 @@
 [project]
 name = "agent-skills-kit"
-version = "0.6.0"
+version = "0.7.0"
 description = "Installer for agent skills, rules and subagents"
 requires-python = ">=3.12"
 
