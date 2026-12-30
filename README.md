@@ -4,11 +4,12 @@ One source of skills/rules for Claude Code, GitHub Copilot, OpenAI Codex, Google
 
 ## Install
 
-Two ways:
+Three ways:
 
 | Use | Gets | Needs |
 |---|---|---|
 | `npx skills` | only the skills you pick | Node 22.20+ |
+| Claude Code plugins | skill groups and subagents; `guardrails` adds the guard and lint hooks | Claude Code |
 | `sync.py` (below) | skills, path rules, guard hooks, subagents, `AGENTS.md`, stack auto-detection | this repo cloned, Python 3.12+ |
 
 **`npx skills` installs no rules, guard hooks or subagents, so nothing blocks risky commands.** It does not resolve dependencies either: pick a whole set below.
@@ -34,6 +35,18 @@ npx skills add nimatrazmjo/agent-skills-kit -a claude-code codex --skill nestjs 
 ```
 
 Add `-g` to install for your user instead of the project. Change `-a` for other agents.
+
+### Claude Code plugins
+
+```bash
+claude plugin marketplace add nimatrazmjo/agent-skills-kit
+claude plugin install core@agent-skills-kit        # also: languages, backend, frontend, devops
+claude plugin install guardrails@agent-skills-kit  # guard + lint hooks, needs python3
+```
+
+- Every skill group also brings the four subagents, so two groups list them twice.
+- Not included: path rules, permission rules, `AGENTS.md`, Codex rules. Use `sync.py` for those.
+- Don't combine `guardrails` with a `sync.py` install in one project: hooks would run twice.
 
 ## Design: layers, one skill per framework/tool
 
