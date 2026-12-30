@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Fixed
+- Agents skipped `backend-core` when adding endpoints: `AGENTS.md` now names the layer skills.
+
 ### Added
 - `guardrails` Claude Code plugin: the guard and lint hooks without `sync.py`.
 - Spec template for features whose behaviour is not written down (`dev-workflow`).
