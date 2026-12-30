@@ -26,6 +26,7 @@ One app per bounded domain. Custom `User` model from day one (`AUTH_USER_MODEL`)
 - Explicit `on_delete`, `related_name`, `Meta.indexes`/`constraints` (`UniqueConstraint`, `CheckConstraint`).
 - Small invariant methods on the model are fine; multi-model workflows go in `services.py`.
 - Every model change => `makemigrations`, review the file, commit it. Data migrations via `RunPython` with reverse function.
+- Before done: `manage.py check` and `manage.py makemigrations --check --dry-run`. Populated tables: load skill `database` and review `manage.py sqlmigrate <app> <migration>`.
 
 ## Services
 ```python
@@ -36,17 +37,26 @@ class OrderInput:
 
 @transaction.atomic
 def create_order(*, user: User, data: OrderInput) -> Order:  # view builds it from validated_data
+    stock = Stock.objects.select_for_update().get(sku=data.sku)  # lock before read-modify-write
+    if stock.quantity < 1:
+        raise OutOfStockError(data.sku)
+    stock.quantity -= 1
+    stock.save(update_fields=["quantity"])
     order = Order.objects.create(owner=user, sku=data.sku)
-    ...
+    transaction.on_commit(partial(send_confirmation, order.pk))  # never before commit
     return order
 ```
-Keyword-only args; called from views, tasks, management commands alike.
+- Keyword-only args; called from views, tasks, management commands alike.
+- Tasks, emails, webhooks, external calls: `transaction.on_commit`; test with `django_capture_on_commit_callbacks`.
+- Read-modify-write: `select_for_update()`, an `F()` conditional update, or a DB constraint. Add a concurrency test on Postgres (`django_db(transaction=True)`; SQLite ignores row locks).
 
 ## DRF
 - Serializers validate input (`validate_<field>`, `validate`). Separate input vs output serializers when shapes differ.
 - Views thin: validate with serializer, call service, return output serializer.
 - `ModelViewSet` only when CRUD is truly standard; otherwise `GenericAPIView` / `APIView`.
-- Permissions on every view: `permission_classes` + object-level `has_object_permission`. Filter querysets by user (`get_queryset`) for ownership.
+- Permissions on every view: `permission_classes`. Filter querysets by user (`get_queryset`) for ownership.
+- `has_object_permission` runs only via `get_object()` / `check_object_permissions()`, never for list or create: call it explicitly in `APIView`/function views, filter lists, set owner server-side. Test another user's object.
+- Writable related fields: scope their `queryset` to the request user. Explicit `fields` on every serializer, never `"__all__"`; return serializer output, never model instances.
 - Unknown fields are silently ignored by serializers: reject them in `validate` (compare `self.initial_data` keys) per `backend-core`.
 - DRF >=3.18: `many=True` errors are a dict, not a list; handle in the exception handler.
 - Pagination and error handler (`EXCEPTION_HANDLER`) set globally in `REST_FRAMEWORK` settings to match `api-contract`.

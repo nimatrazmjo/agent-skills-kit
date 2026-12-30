@@ -3,8 +3,8 @@
 ```
 apps/api/ (or repo root)
   src/
-    main.ts                          # bootstrap: global pipes, filters, shutdown hooks
-    app.module.ts
+    main.ts                          # bootstrap: security middleware, shutdown hooks
+    app.module.ts                    # APP_PIPE, APP_FILTER, APP_GUARD providers
     config/                          # env.schema.ts (Zod), config module
     common/                          # cross-cutting: filters/, guards/, interceptors/, decorators/, pipes/
     database/                        # ORM module, migrations/, seed/
@@ -21,7 +21,7 @@ apps/api/ (or repo root)
         domain/                      # pure TS, NO @nestjs/* or ORM imports
           order.ts                   # aggregate with invariants
           order-status.ts  money.ts  # value objects
-          order.repository.ts        # port (interface + InjectionToken symbol)
+          order.repository.ts        # port (interface + plain Symbol token)
           errors.ts
         application/                 # use cases; depends on domain only (+ ports)
           place-order.use-case.ts
