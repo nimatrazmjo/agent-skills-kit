@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 ## [Unreleased]
 
 ### Changed
+- Skills, rules, agents and `AGENTS.md` reworked from the panel review (issues #8-#14): existing project conventions win over kit defaults, tests are never weakened, "done" needs command output; long material moved to `references/`.
+- Guard also asks before `buildx imagetools create`, `gh release` writes, `gh run rerun` and `aks get-credentials --admin`.
+- Evals: more cases and fixtures; a case can declare `verify` commands the runner executes.
 - Guard asks before more secret and token prints, `bq` and Argo CD `appset`/`proj` writes, `kubectl exec/cp/debug`, `helm test`, `terraform init -migrate-state`, tag pushes and `glab ci run`. It no longer asks for `az ... what-if` or `az bicep build/lint`.
 
 ### Fixed

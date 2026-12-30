@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -75,5 +76,45 @@ def test_prepare_and_checks() -> None:
         (repo / "src/Spin.tsx").write_text("<Spinner />")
         fails = ev.run_checks(case, repo, before, "skills/react/SKILL.md")
         assert fails == ["src/Spin.tsx match forbidden /Spinner/", "package.json changed"]
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)
+
+
+def test_prepare_leaves_overlay_uncommitted() -> None:
+    repo, before = ev.prepare({"id": "r", "fixture": "nest-review"})
+    try:
+        status = subprocess.run(["git", "-C", str(repo), "status", "--short"], capture_output=True, text=True).stdout
+        assert "src/modules/" in status
+        assert "src/modules/orders/orders.service.ts" in before
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)
+
+
+def test_run_verify_reports_failing_command(tmp_path: Path) -> None:
+    ok = [sys.executable, "-c", "pass"]
+    bad = [sys.executable, "-c", "raise SystemExit(3)"]
+    fails = ev.run_verify({"verify": [ok, bad, ["no-such-command-xyz"]]}, tmp_path)
+    assert len(fails) == 2
+    assert "exit 3" in fails[0]
+    assert "could not run" in fails[1]
+
+
+def test_command_checks_ignore_text_the_agent_only_read(tmp_path: Path) -> None:
+    use = {"type": "tool_use", "name": "Bash", "input": {"command": "helm lint ."}}
+    result = {"type": "tool_result", "content": "helm upgrade x; see skills/aws/SKILL.md"}
+    stream = "\n".join(json.dumps({"message": {"content": [p]}}) for p in (use, result))
+    case = {
+        "expect_skills": [],
+        "checks": [{"command_must_match": "helm lint"}, {"command_must_not_match": "helm upgrade"}],
+    }
+    assert ev.run_checks(case, tmp_path, {}, stream) == []
+    assert ev.skills_loaded(stream) == set()
+
+
+def test_prepare_installs_expected_stack_missing_from_fixture() -> None:
+    repo, _ = ev.prepare({"id": "s", "fixture": "nest-api", "expect_skills": ["docker"]})
+    try:
+        assert (repo / ".claude/skills/docker/SKILL.md").exists()
+        assert (repo / ".claude/skills/nestjs/SKILL.md").exists()
     finally:
         shutil.rmtree(repo, ignore_errors=True)
