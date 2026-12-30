@@ -4,7 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-29
+## [0.7.0] - 2026-12-30
+
+### Added
+- MIT license.
 
 ### Changed
 - Skills, rules, agents and `AGENTS.md` reworked from the panel review (issues #8-#14): existing project conventions win over kit defaults, tests are never weakened, "done" needs command output; long material moved to `references/`.
