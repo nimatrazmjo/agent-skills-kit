@@ -1,6 +1,6 @@
 ---
 name: react
-description: React 19+ patterns — function components, hooks rules, state placement, server-state with a query library, skeleton loading states, forms, Server vs Client Components (Next.js App Router), stable APIs per React version, testing with Testing Library. Use when writing, changing, or reviewing React or Next.js code (*.tsx/*.jsx, react in package.json).
+description: React 19+ patterns — function components, hooks rules, state placement, server-state with a query library, skeleton loading states, forms, Server vs Client Components (Next.js App Router), stable APIs per React version, testing with Testing Library. Use when writing, changing, or reviewing React or Next.js code (*.tsx/*.jsx, react in package.json). Not React Native/Expo.
 ---
 
 # React
@@ -13,7 +13,7 @@ First check package.json: `react` version, `next` (App Router if `app/` dir), Re
 
 ## Security floor (check before writing code)
 - RSC apps: `react-server-dom-*` >= 19.0.9 / 19.1.10 / 19.2.9 / 19.3.1 on its line (RCE, [GHSA-xqc2-xf4c-x3h3](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3)).
-- Next.js >= 15.5.29 / 16.4.5 on its line (RCE fixes Oct 2026, cache/cookie leaks Nov 2026).
+- Next.js >= 15.5.31 / 16.5.2 (Dec 2026: Server Action credential leak, DoS, XSS; plus earlier RCE fixes). 16.4.x got no patch: move to 16.5.
 - These floors date from 2026-12: run `pnpm audit`, tell the user about anything below a patched version and propose the patch upgrade.
 - Never render user-controlled URLs without a scheme check (`https:`, `http:`, `mailto:`). More: `frontend-core` Security.
 
@@ -52,7 +52,17 @@ export function useOrders(status: OrderStatus) {
   });
 }
 export function OrderList({ status }: { status: OrderStatus }) {
-  const { data, isPending, isFetching, error } = useOrders(status);
+  const query = useOrders(status);
+  return (
+    <>
+      {/* always mounted, outside the busy region, so the text gets announced */}
+      <p role="status" className="sr-only">{query.isPending ? 'Loading orders…' : ''}</p>
+      <OrderRows query={query} />
+    </>
+  );
+}
+function OrderRows({ query }: { query: UseQueryResult<OrderPage> }) {
+  const { data, isPending, isFetching, error } = query;
   if (isPending) return <OrderListSkeleton rows={5} />; // no data for this key yet
   if (!data) return <ErrorBanner error={error} />;
   if (!data.items.length) return <p>No orders</p>;
@@ -76,7 +86,6 @@ export function Skeleton({ width = '100%', height = '1rem' }: { width?: string; 
 export function OrderListSkeleton({ rows }: { rows: number }) {
   return (
     <div aria-busy="true">
-      <span className="sr-only">Loading orders…</span>
       {Array.from({ length: rows }, (_, i) => <Skeleton key={i} height="2.5rem" />)}
     </div>
   );
@@ -88,11 +97,15 @@ Errors: each feature route has an error boundary with a retry (Next.js: `error.t
 
 No query lib and no framework loader (ask before adding TanStack Query for caching/dedupe):
 ```tsx
-export function useOrders(status: OrderStatus): Load<OrderPage> {
-  const [result, setResult] = useState<{ key: OrderStatus; load: Load<OrderPage> }>();
+type OrdersLoad = Exclude<Load<OrderPage>, { status: 'idle' }>; // this hook is never idle
+type Orders = { load: OrdersLoad; refreshing: boolean; reload: () => void };
+
+export function useOrders(status: OrderStatus): Orders {
+  const [version, setVersion] = useState(0);
+  const [result, setResult] = useState<{ status: OrderStatus; version: number; load: OrdersLoad }>();
   useEffect(() => {
     const ctrl = new AbortController();
-    const run = async (): Promise<Load<OrderPage>> => {
+    const run = async (): Promise<OrdersLoad> => {
       try {
         const res = await fetch(`/api/orders?${new URLSearchParams({ status })}`, { signal: ctrl.signal });
         if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
@@ -102,17 +115,24 @@ export function useOrders(status: OrderStatus): Load<OrderPage> {
       }
     };
     void run().then((load) => {
-      if (!ctrl.signal.aborted) setResult({ key: status, load }); // stale/aborted responses ignored
+      if (!ctrl.signal.aborted) setResult({ status, version, load }); // stale/aborted responses ignored
     });
     return () => {
       ctrl.abort();
     };
-  }, [status]);
+  }, [status, version]);
   // loading is derived in render: no synchronous setState in the effect (lint: set-state-in-effect)
-  return result?.key === status ? result.load : { status: 'loading' };
+  const current = result?.status === status ? result : undefined;
+  const stale = current !== undefined && current.version !== version;
+  // retry after an error shows the skeleton; refresh after success keeps the data
+  const load: OrdersLoad = !current || (stale && current.load.status === 'error') ? { status: 'loading' } : current.load;
+  const reload = (): void => {
+    setVersion((v) => v + 1); // retry button, and after a mutation
+  };
+  return { load, refreshing: stale && load.status === 'ok', reload };
 }
 ```
-Render with an exhaustive `switch (orders.status)`: `loading` -> skeleton, `error` -> banner, `ok` -> list.
+Render with an exhaustive `switch (load.status)`: `loading` -> skeleton, `error` -> banner + retry (`reload`), `ok` -> list with `aria-busy={refreshing}`.
 
 ## Server vs Client Components
 Only with an RSC framework (e.g. Next.js App Router). Before writing or reviewing such code, read `references/rsc.md` (boundary table, serializable props, Server Functions, Next.js 16).
@@ -136,12 +156,22 @@ Supported: React 19+ only (team policy). React 18 or older: stop, tell the user,
 - Pending submit: disabled button + label, never a spinner. React 19 form actions: `useFormStatus` in a child of the `<form>`; react-hook-form: `formState.isSubmitting`; TanStack: `mutation.isPending`.
 ```tsx
 const NewOrder = z.object({ email: z.email() });
-type NewOrderState = { errors?: Partial<Record<keyof z.infer<typeof NewOrder>, string[]>>; submitted?: FormData };
+type NewOrderState = {
+  errors?: Partial<Record<keyof z.infer<typeof NewOrder>, string[]>>;
+  formError?: string;
+  submitted?: FormData;
+};
 
 async function createOrder(_prev: NewOrderState, formData: FormData): Promise<NewOrderState> {
   const parsed = NewOrder.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors, submitted: formData };
-  await api.orders.create(parsed.data); // Next.js: same function in a 'use server' file + auth check
+  try {
+    await api.orders.create(parsed.data); // Next.js: same function in a 'use server' file + auth check
+  } catch (e: unknown) {
+    // toFormErrors (yours): API error body -> { errors } or { formError }; rethrows the unexpected
+    return { ...toFormErrors(e), submitted: formData };
+  }
+  // refresh the list here: reload() / invalidateQueries / updateTag
   return {}; // success: React resets the form
 }
 
@@ -153,6 +183,7 @@ export function NewOrderForm() {
   };
   return (
     <form action={formAction}>
+      {state.formError && <p role="alert">{state.formError}</p>}
       <label htmlFor="email">Email</label>
       <input id="email" name="email" type="email" required defaultValue={old('email')}
         aria-invalid={state.errors?.email ? true : undefined} aria-describedby="email-error" />

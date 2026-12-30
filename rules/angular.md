@@ -10,7 +10,7 @@ description: Angular hard rules for files in Angular projects.
 Details and examples: load skills `angular` + `typescript` + `frontend-core`. Check `@angular/core` version first: below v21 (unsupported) stop and propose `ng update`.
 
 MUST
-- Follow the folder layout in skill `angular` `references/structure.md`: `core/`, `shared/`, `features/<f>/{pages,ui,data}`; features never import each other (eslint-plugin-boundaries); tests under `test/`.
+- Follow the folder layout in skill `angular` `references/structure.md`: `core/`, `shared/`, `features/<f>/{pages,ui,data}`; features never import each other (eslint-plugin-boundaries); tests under `test/`. Existing project: keep its layout and test location; never move files unasked.
 - Only APIs stable in the installed version (table in skill `angular`); developer-preview/experimental (incl. resources and Signal Forms on v21) only after asking.
 - Standalone components; signals (`signal`, `computed`, `linkedSignal`); `input()`/`output()`/`model()`; `inject()`.
 - Built-in control flow `@if`/`@for (...; track id)`/`@switch`/`@defer`.

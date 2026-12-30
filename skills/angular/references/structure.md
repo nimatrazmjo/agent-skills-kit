@@ -1,5 +1,7 @@
 # Angular folder structure (feature-based)
 
+For new projects. Existing project: follow its layout and test location; never move files unasked.
+
 Follows the Angular style guide: organize by feature area, hyphenated file names that match the class (`user-profile.ts` for `UserProfile`, v20+ style without `.component` suffix — keep the existing suffix convention in projects that already use it, don't mix).
 
 ```
