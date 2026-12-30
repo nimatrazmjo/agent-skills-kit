@@ -207,6 +207,14 @@ def detect(root: Path, files: list[PurePosixPath]) -> dict[str, list[PurePosixPa
     return ev
 
 
+def app_extras(stacks: set[str]) -> list[str]:
+    """Stacks an app repo gets before it has the files: "add a Dockerfile" must find the skill."""
+    if not stacks & {*FE_STACKS, *BE_STACKS}:
+        return []
+    ci = [] if stacks & {"gitlab-ci", "azure-pipelines"} else ["github-actions"]  # never a second CI system
+    return [s for s in ["docker", "docker-compose", *ci] if s not in stacks]
+
+
 def project_root(root: Path, f: PurePosixPath) -> PurePosixPath:
     """Nearest ancestor dir of f holding a project marker; else f's own dir (e.g. infra/ for *.tf)."""
     d = f.parent
@@ -611,6 +619,10 @@ def main() -> None:
     else:
         stacks = [s for s in ALL_STACKS if s in evidence]
         print(f"detected stacks: {','.join(stacks) or 'none'}")
+        extras = app_extras(set(stacks))
+        if extras:
+            stacks += extras
+            print(f"added for app repos: {','.join(extras)} (--stacks sets an exact list)")
 
     st = set(stacks)
     if st & TS_FRAMEWORKS:
