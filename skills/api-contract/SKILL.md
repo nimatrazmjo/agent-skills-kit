@@ -8,6 +8,8 @@ description: Design or change the contract between frontend and backend (REST en
 ## Existing API first
 Read its spec and handlers before designing. Match its error shape, pagination, casing and status codes; never convert them unasked. Defaults below are for new APIs only.
 
+Implementing the endpoint too? Load the framework skill (`nestjs`, `fastapi`, `django`, `react`, `angular`) before writing code.
+
 ## Source of truth
 - Follow the project's existing flow, code-first or contract-first. New API: contract-first.
 - **Monorepo**: `contracts/openapi/<service>.yaml`. **Separate repos**: spec lives in the BE repo, FE pins a version/commit; contract change = BE PR first.
