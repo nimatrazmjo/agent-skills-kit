@@ -3,7 +3,7 @@
 ```
 .github/
   workflows/
-    ci.yml                             # PR + main: lint, typecheck, test, build (path filters per app)
+    ci.yml                             # PR + main: lint, typecheck, test, build (change detection per app)
     cd-<app>.yml                       # build image, scan, sign, deploy via environments
     security.yml                       # CodeQL / scheduled scans
     reusable-node.yml  reusable-python.yml  reusable-docker.yml   # on: workflow_call
@@ -13,5 +13,5 @@
   CODEOWNERS
 renovate.json                          # repo root; see skill `renovate`
 ```
-- Monorepo: one CI workflow with `paths:` filters or a matrix over changed apps; deploy workflows per app.
+- Monorepo: one CI workflow with change detection or a matrix over changed apps (required checks: gate job, see SKILL.md); deploy workflows per app.
 - Shared logic in reusable workflows/composite actions, not copy-paste.
