@@ -5,7 +5,7 @@ description: Helm (v4, legacy v3) chart authoring and usage — chart structure,
 
 # Helm (v4)
 
-Run `helm version` first. Helm 4 for new work. Helm 3 is legacy (bug fixes ended 2026-09, security fixes end 2027-02-10): keep existing pipelines working, tell the user, upgrade only when asked. Charts stay `apiVersion: v2`.
+Run `helm version` first. Helm 4 for new work. Helm 3 is legacy (bug fixes ended 2026-09, security fixes end 2027-02-10): keep existing pipelines working, tell the user, upgrade only when asked. Charts stay `apiVersion: v2`. Older than 4.3.3 / 3.22.2 (December 2026 security releases): warn the user.
 
 Folder layout: read `references/structure.md`.
 
@@ -26,6 +26,7 @@ Full tree and dependency rules: `references/structure.md`.
 
 ## Templates
 - Names and labels from helpers: `{{ include "api.fullname" . }}`, `{{ include "api.labels" . | nindent 4 }}` (standard `app.kubernetes.io/*` + `helm.sh/chart`).
+- `matchLabels` and Service selectors use `api.selectorLabels` (name + instance only), never `api.labels` (chart/app version). Selectors are immutable and `fullname` changes replace resources: keep both as they are on released charts.
 - `toYaml ... | nindent N` for blocks (resources, securityContext, tolerations).
 - `required "msg" .Values.x` for mandatory values; `default` for optional.
 - Feature toggles with `{{- if .Values.ingress.enabled }}`.
@@ -33,9 +34,12 @@ Full tree and dependency rules: `references/structure.md`.
 - Keep logic small; no complex templating that hides the resulting YAML.
 
 ## Validate (read-only)
+- `Chart.lock` present: `helm dependency build <chart>` first.
+- Lint and template with every `values-<env>.yaml`, not only prod; turn feature toggles on via `ci/*-values.yaml`.
+- Changing a chart: render the base branch and yours with the same values, diff, summarize the differences in the PR.
 `helm lint deploy/charts/api -f deploy/charts/api/values-prod.yaml` · `helm template api deploy/charts/api -f deploy/charts/api/values-prod.yaml --kube-version <cluster x.y.z> | kubeconform -strict` (CRD schemas: see `kubernetes`) · `helm diff upgrade ...` (helm-diff plugin) before any upgrade · chart-testing `ct lint` in CI.
 `helm upgrade --install` / `uninstall` / `rollback` / `test` (runs pods), and `helm get values` (may print secrets): only with approval (see `devops-core`), use `--rollback-on-failure --wait --timeout <d>`.
-v3 -> v4: `--atomic` is now `--rollback-on-failure`, `--force` is `--force-replace` (old names deprecated; on v3 use the old ones); new releases default to server-side apply (field conflicts surface as errors); post-renderers must be plugins.
+v3 -> v4: `--atomic` is now `--rollback-on-failure`, `--force` is `--force-replace` (old names deprecated; on v3 use the old ones); new releases default to server-side apply (field conflicts surface as errors); post-renderers must be plugins; `helm registry login` takes the registry domain only (no `oci://`, no path).
 
 ## Do not
 Secrets in values · unpinned dependencies · hard-coded namespace in templates (use `.Release.Namespace`) · `latest` / major-only image tags · editing a released chart without bumping `version` · `helm install` from laptop to prod outside the pipeline.

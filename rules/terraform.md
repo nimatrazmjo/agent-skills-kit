@@ -10,7 +10,7 @@ description: Terraform hard rules.
 Details: load skills `terraform` + `devops-core` (+ cloud skill). Official extras: hashicorp/agent-skills.
 
 MUST
-- Follow the folder layout in skill `terraform` `references/structure.md`: `modules/` + `live/<env>/<area>/` root modules.
+- New repos: layout in skill `terraform` `references/structure.md` (`modules/` + `live/<env>/<area>/`). Existing repos: keep their layout; no restructuring unless asked.
 - Pin `required_version`, providers (`~>`), and module versions; commit `.terraform.lock.hcl`.
 - Remote state with locking + encryption; one state per environment/blast radius.
 - `for_each` with stable keys; typed + described variables with `validation`; `sensitive = true` for secrets.

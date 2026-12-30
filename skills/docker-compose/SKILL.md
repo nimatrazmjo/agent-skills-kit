@@ -12,6 +12,7 @@ Scope: local dev, CI integration tests, small single-host deploys. Production on
 - No top-level `version:` — obsolete in the Compose Specification.
 - Exact image tags (`postgres:17.12`, `redis:7.4.12`); never `latest` or major-only (`postgres:17`). Renovate updates them (skill `renovate`). Build local services from their Dockerfile (`build: ./api`).
 - `depends_on` with `condition: service_healthy` + a `healthcheck` on the dependency (DB, broker). Plain `depends_on` only orders start, not readiness.
+- Give app services a `healthcheck` too (else `up --wait` only checks they run). Migrations: one-shot service, app waits with `service_completed_successfully`.
 - Config via `environment:` + `env_file: .env` (`.env` git-ignored; commit `.env.example`). Secrets via `secrets:` when needed.
 - Named volumes for data; bind mounts only for source code in dev.
 - Expose only needed ports; bind to localhost for DBs: `"127.0.0.1:5432:5432"`.
@@ -27,6 +28,17 @@ services:
     build: ./api
     env_file: .env
     ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:   # an endpoint the app really has; slim images have no curl
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      retries: 10
+  migrate:   # one-shot: runs before api starts
+    build: ./api
+    env_file: .env
+    command: ["node", "dist/migrate.js"]   # the project's migration command; must exist in the image
     depends_on:
       db: { condition: service_healthy }
   db:
@@ -47,7 +59,8 @@ volumes:
 Postgres volume path depends on the major. Moving an existing volume to 18+ is a data migration (dump/restore or `pg_upgrade`), not just a path edit.
 
 ## Validate
-`docker compose config` (resolves + validates) · `docker compose up -d --wait` · `docker compose ps`.
+`docker compose config --quiet` · `docker compose up -d --wait` · `docker compose ps`.
+Plain `config` prints interpolated `.env` / `env_file` secrets into transcripts and CI logs: keep `--quiet`.
 
 ## Do not
 `version:` key · `latest` / major-only tags · real secrets in compose file · `depends_on` without health for DBs · publishing DB ports on 0.0.0.0 · `docker compose down -v` without asking (deletes volumes).
