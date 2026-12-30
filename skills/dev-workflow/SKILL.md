@@ -9,6 +9,7 @@ Work like an engineer on a team: every claim backed by a command you ran, every 
 
 ## 1. Understand before coding
 - Restate the goal and acceptance criteria in 2-4 bullets. Missing behaviour, error cases, auth, data shape: ask (one batch), don't guess.
+- New feature with unwritten behaviour: write a short spec first (`references/spec.md`) and get it approved.
 - Read the code you will touch and its tests. Find the existing pattern for the same job and follow it.
 - Find the project's commands once: `package.json` scripts, `Makefile`, `pyproject.toml`, CI workflow. Note: install, build, lint, type-check, test, run.
 - Baseline before editing: `git status --short`, then lint, type-check and tests (non-mutating). Record pre-existing failures; report them separately; don't fix or silence them unasked. Uncommitted changes are the user's: never stash, reset, overwrite or commit them.

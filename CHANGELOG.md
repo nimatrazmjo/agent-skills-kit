@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Added
+- Spec template for features whose behaviour is not written down (`dev-workflow`).
+
 ## [0.7.0] - 2026-12-30
 
 ### Added
