@@ -191,3 +191,7 @@ Changing a skill fact (version, support window)? Update `scripts/facts.json` too
 - Argo CD: [best practices](https://argo-cd.readthedocs.io/en/latest/user-guide/best_practices/)
 - Pinning: [Renovate docs](https://docs.renovatebot.com/) (Docker, GitHub Actions, Azure Pipelines managers), [zizmor unpinned-uses](https://docs.zizmor.sh/audits/#unpinned-uses), [GitHub immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), [Ubuntu 26.04 runners](https://github.blog/changelog/2026-09-17-ubuntu-26-generally-available-and-latest-migration), [Azure task versions](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/tasks), [Azure hosted images](https://learn.microsoft.com/en-us/azure/devops/pipelines/agents/hosted), [buildx imagetools create](https://github.com/docker/buildx/blob/master/docs/reference/buildx_imagetools_create.md)
 - Community DevOps skill sets reviewed: Jeffallan/claude-skills, akin-ozer/cc-devops-skills, pedronauck/skills
+
+## License
+
+[MIT](LICENSE)
