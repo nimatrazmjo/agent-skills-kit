@@ -414,3 +414,37 @@ def test_panel_review_gaps_ask(cmd: str, tmp_path: Path) -> None:
 )
 def test_panel_review_safe_commands_pass(cmd: str, tmp_path: Path) -> None:
     assert guard.decide(cmd, tmp_path) is None, cmd
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "docker buildx imagetools create -t reg.example.com/a:1.0.0 reg.example.com/a:1.0.0-rc.1",
+        "gh release create v1.0.0 --generate-notes",
+        "gh -R o/r release delete v1.0.0",
+        "gh release upload v1.0.0 app.tar.gz",
+        "gh run rerun 123 --failed",
+        "az pipelines run --name deploy",
+        "az aks get-credentials -g rg -n c --admin",
+    ],
+)
+def test_deploy_and_admin_gaps_ask(cmd: str, tmp_path: Path) -> None:
+    d = guard.decide(cmd, tmp_path)
+    assert d is not None and d[0] == "ask", cmd
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "docker buildx imagetools inspect reg.example.com/a:1.0.0",
+        "docker buildx imagetools create --dry-run -t a:1 a:1-rc.1",
+        "gh release view v1.0.0",
+        "gh release list",
+        "gh run view 123",
+        "gh run watch 123",
+        "az aks get-credentials -g rg -n c",
+        "az deployment sub what-if -l westeurope --template-file main.bicep",
+    ],
+)
+def test_deploy_and_admin_safe_commands_pass(cmd: str, tmp_path: Path) -> None:
+    assert guard.decide(cmd, tmp_path) is None, cmd

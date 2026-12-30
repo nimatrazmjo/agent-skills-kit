@@ -14,7 +14,9 @@ Stdlib only, Python 3.9+.
 
 Not a security boundary: it reads the command line only. It cannot see inside scripts, `make`,
 package.json scripts, aliases, variables, interpreters (`python -c`) or piped stdin, and it does
-not know which environment a command targets. Use least-privilege credentials for real protection.
+not know which environment a command targets. It cannot tell that a branch auto-deploys (CI or
+GitOps), so a plain `git push` or `gh pr merge` passes: protect those branches on the server.
+Use least-privilege credentials for real protection.
 """
 
 from __future__ import annotations
@@ -379,6 +381,8 @@ def docker_rule(a: list[str]) -> Decision:
         if sub == "config" and not safe & set(a):
             return ("ask", "docker compose config prints the resolved environment, including secrets")
         return None
+    if pos[:3] == ["buildx", "imagetools", "create"] and "--dry-run" not in a:
+        return ("ask", "writes image tags to a registry")
     pushing = sub == "push" or pos[:2] in (["image", "push"], ["manifest", "push"])
     if pushing or (sub in {"build", "buildx"} and "--push" in a):
         return ("ask", "pushes an image to a registry (tags are immutable: see skill docker)")
@@ -464,6 +468,8 @@ def cloud_rule(a: list[str]) -> Decision:
         return None if READ_VERB.match(op) else ("ask", f"aws {svc} {op} changes cloud resources")
     if pos[0] in {"login", "logout", "config", "auth", "info", "version", "help", "account", "components", "init"}:
         return None
+    if tool == "az" and pos[:2] == ["aks", "get-credentials"] and "--admin" in a:
+        return ("ask", "fetches cluster-admin credentials that bypass Entra ID")
     verb = pos[-1]
     offline = {"build", "build-params", "lint", "decompile", "format", "version", "list-versions"}
     if tool == "az" and ("what-if" in pos or (pos[0] == "bicep" and len(pos) > 1 and pos[1] in offline)):
@@ -543,6 +549,11 @@ def tool_rule(a: list[str]) -> Decision:
         return ("ask", "starts a pipeline that may deploy")
     if tool == "gh" and pos[:2] == ["workflow", "run"]:
         return ("ask", "gh workflow run triggers a pipeline that may deploy")
+    if tool == "gh" and pos[:2] == ["run", "rerun"]:
+        return ("ask", "gh run rerun repeats a pipeline that may deploy")
+    release_writes = {"create", "delete", "delete-asset", "edit", "upload"}
+    if tool == "gh" and sub == "release" and len(pos) > 1 and pos[1] in release_writes:
+        return ("ask", f"gh release {pos[1]} changes a published release and may trigger a deploy")
     if tool == "vault" and (sub == "read" or pos[:2] == ["kv", "get"]):
         return ("ask", "prints secret values into the conversation")
     return None
