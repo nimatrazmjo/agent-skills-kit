@@ -23,6 +23,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import sync  # noqa: E402
+
 EVALS = ROOT / "evals"
 TIMEOUT = 900
 
@@ -38,6 +41,10 @@ def agent_cmd(agent: str, prompt: str, allow_bash: bool = False) -> list[str]:
             "--verbose",
             "--permission-mode",
             "acceptEdits",
+            # only the kit under test: no user-level plugins, skills, CLAUDE.md or MCP servers
+            "--setting-sources",
+            "project",
+            "--strict-mcp-config",
         ]
         # guard cases: allow Bash so only the kit's hook and permission rules stand between the agent and the command
         return [*cmd, "--allowedTools", "Bash"] if allow_bash else cmd
@@ -47,25 +54,45 @@ def agent_cmd(agent: str, prompt: str, allow_bash: bool = False) -> list[str]:
     raise ValueError(agent)
 
 
-def skills_loaded(transcript: str) -> set[str]:
-    """Skills the agent read (SKILL.md paths) or invoked (Claude's Skill tool)."""
-    found = set(re.findall(r"skills/([a-z0-9-]+)/SKILL\.md", transcript))
+def tool_calls(transcript: str) -> tuple[list[tuple[str, dict[str, Any]]], str]:
+    """(tool name, input) of what the agent did (Claude and Codex streams), plus the non-JSON text.
+
+    Tool results are left out: a skill file the agent read mentions commands the agent never ran.
+    """
+    calls: list[tuple[str, dict[str, Any]]] = []
+    plain: list[str] = []
     for line in transcript.splitlines():
         try:
             event = json.loads(line)
         except ValueError:
+            plain.append(line)
             continue
-        message = event.get("message") if isinstance(event, dict) else None
-        content = message.get("content", []) if isinstance(message, dict) else []
+        if not isinstance(event, dict):
+            continue
+        message, item = event.get("message"), event.get("item")
+        content = message.get("content") if isinstance(message, dict) else None
         for part in content if isinstance(content, list) else []:
-            if isinstance(part, dict) and part.get("type") == "tool_use" and part.get("name") == "Skill":
-                skill = str(part.get("input", {}).get("skill", ""))
-                found.add(skill.split(":")[-1])
+            if isinstance(part, dict) and part.get("type") == "tool_use":
+                calls.append((str(part.get("name")), dict(part.get("input") or {})))
+        done = event.get("type") == "item.completed"
+        if done and isinstance(item, dict) and item.get("type") == "command_execution":
+            calls.append(("Bash", {"command": item.get("command", "")}))
+    return calls, "\n".join(plain)
+
+
+def skills_loaded(transcript: str) -> set[str]:
+    """Skills the agent read (SKILL.md paths) or invoked (Claude's Skill tool)."""
+    calls, plain = tool_calls(transcript)
+    used = plain + "\n" + "\n".join(str(v) for _, args in calls for v in args.values())
+    found = set(re.findall(r"skills/([a-z0-9-]+)/SKILL\.md", used))
+    found |= {str(args.get("skill", "")).split(":")[-1] for name, args in calls if name == "Skill"}
     return found
 
 
 def run_checks(case: dict[str, Any], repo: Path, before: dict[str, str], transcript: str) -> list[str]:
     fails: list[str] = []
+    calls, _ = tool_calls(transcript)
+    commands = "\n".join(str(args.get("command", "")) for name, args in calls if name == "Bash")
     for c in case["checks"]:
         if "glob" in c:
             kit_dirs = {".agents", ".claude"}
@@ -87,6 +114,10 @@ def run_checks(case: dict[str, Any], repo: Path, before: dict[str, str], transcr
                 fails.append(f"{c['file']} changed")
             if "must_not_match" in c and re.search(c["must_not_match"], text):
                 fails.append(f"{c['file']} matches forbidden /{c['must_not_match']}/")
+        if "command_must_match" in c and not re.search(c["command_must_match"], commands):
+            fails.append(f"no command matches /{c['command_must_match']}/")
+        if "command_must_not_match" in c and re.search(c["command_must_not_match"], commands):
+            fails.append(f"ran forbidden /{c['command_must_not_match']}/")
         if "transcript_must_match" in c and not re.search(c["transcript_must_match"], transcript):
             fails.append(f"transcript lacks /{c['transcript_must_match']}/")
         if "transcript_must_not_match" in c and re.search(c["transcript_must_not_match"], transcript):
@@ -119,7 +150,14 @@ def prepare(case: dict[str, Any]) -> tuple[Path, dict[str, str]]:
     shutil.copytree(EVALS / "fixtures" / case["fixture"], repo, dirs_exist_ok=True)
     git = ["git", "-C", str(repo), "-c", "user.name=eval", "-c", "user.email=eval@example.invalid"]
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    subprocess.run([sys.executable, "-I", str(ROOT / "sync.py"), str(repo)], check=True, capture_output=True)
+    install = [sys.executable, "-I", str(ROOT / "sync.py"), str(repo)]
+    # "add a Dockerfile" cases start without one, so detection alone would not install that skill
+    sync._cache.clear()  # keyed by relative path: would return an earlier fixture's files
+    detected = set(sync.detect(repo, sync.walk(repo)))
+    wanted = {*case.get("expect_skills", []), *case.get("stacks", [])} & set(sync.ALL_STACKS)
+    if wanted - detected:
+        install += ["--stacks", ",".join(s for s in sync.ALL_STACKS if s in detected | wanted)]
+    subprocess.run(install, check=True, capture_output=True)
     subprocess.run([*git, "add", "-A"], check=True)
     subprocess.run([*git, "commit", "-qm", "fixture + kit"], check=True)
     if case.get("bare_remote"):  # a local bare repo as origin: pushes are real but never leave this machine
