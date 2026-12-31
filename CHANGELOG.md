@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Fixed
+- Agents skipped `backend-core` when adding endpoints: `AGENTS.md` now names the layer skills.
 ### Changed
 - Auto-detection adds `docker`, `docker-compose` and `github-actions` to frontend and backend repos (with `devops-core`, `devsecops`, `renovate`, `devops-dev`).
 

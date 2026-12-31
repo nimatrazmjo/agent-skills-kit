@@ -9,7 +9,7 @@ Keep this file short: it is loaded on EVERY request. Stack-specific detail lives
 - API contract: follow the project's flow (code-first or contract-first). Contract-first is the default only for new APIs.
 - For any task touching more than one layer (FE + BE, or 2+ services): use the `orchestrator` skill.
 - Non-trivial change: follow skill `dev-workflow` (plan, branch, test first, verify, PR). Bug or failing test: skill `debugging` (reproduce, root cause, regression test). Schema change: skill `database`.
-- Before writing code: load the language skill (`typescript` for Angular/React/NestJS, `python` for FastAPI/Django) AND the framework skill (`angular`, `react`, `nestjs`, `fastapi`, `django`).
+- Before writing code: load the language skill (`typescript` for Angular/React/NestJS, `python` for FastAPI/Django) AND the framework skill (`angular`, `react`, `nestjs`, `fastapi`, `django`) AND its layer skill (`frontend-core` for Angular/React, `backend-core` for NestJS/FastAPI/Django).
 - Type safety is mandatory: TypeScript strict+ with no `any`; Python fully typed under `mypy --strict`. Never weaken type/lint config to make code pass.
 - Before infra/pipeline work: use `devops-core` + the tool skill (`docker`, `docker-compose`, `kubernetes`, `helm`, `terraform`, `opentofu`, `ansible`, `github-actions`, `gitlab-ci`, `azure-pipelines`, `argocd`, `aws`, `azure`, `gcp`, `observability`, `devsecops`, `renovate`).
 - Check installed versions (package.json / pyproject.toml / uv.lock) first. Use the newest **stable** API of that version (stable = the framework's own docs/typings say so). Experimental, developer-preview, beta, canary, `unstable_`/`experimental_` APIs and config flags: only after asking. Never migrate existing code to newer APIs unless asked.
