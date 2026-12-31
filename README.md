@@ -103,7 +103,7 @@ Why a language layer: Angular, React and NestJS share the same TypeScript rules,
 - Orchestrator: plan file in `.agents/plans/`, user approval before any phase, delegates report command output and the orchestrator re-runs the checks.
 - React 19+ and Angular v21+ only; older versions: the agent stops and proposes the upgrade.
 
-### Guardrails (installed by default; `--no-hooks` to skip)
+### Guardrails (`sync.py` installs them unless you pass `--no-hooks`; `npx skills` never does)
 Rules in prose are not enough: hooks stop the action before it runs.
 
 | | Claude Code | GitHub Copilot | Codex | Antigravity |
@@ -132,10 +132,13 @@ Safety: agents never apply/upgrade/delete/sync/push against real environments wi
 ## Install into a project
 
 ```bash
+git clone https://github.com/nimatrazmjo/agent-skills-kit ~/agent-skills-kit   # once
 ~/agent-skills-kit/sync.sh /path/to/project                 # auto-detect
 ~/agent-skills-kit/sync.sh /path/to/project --stacks react,nestjs,docker,terraform,github-actions,aws
 ~/agent-skills-kit/sync.sh /path/to/project --all --link    # symlink, local only
 ```
+
+Auto-detection also gives any frontend or backend repo `docker`, `docker-compose` and `github-actions` (not the last if it uses GitLab CI or Azure Pipelines), so "add a Dockerfile" finds its skill. `--stacks` sets an exact list instead.
 
 Language skills are added automatically with their frameworks, or detected from `tsconfig*.json` / `pyproject.toml` / `uv.lock`. Auto-detection also uses `package.json`, `pyproject.toml`/`requirements*.txt`, `Dockerfile`, compose files, `Chart.yaml`, `kustomization.yaml`/k8s YAML, `*.tf`/`*.tofu`, `ansible.cfg`/roles, `.github/workflows`, `.gitlab-ci.yml`, `azure-pipelines.yml`, `argoproj.io` manifests, cloud providers in IaC/`*.bicep`/`cdk.json`, and OpenTelemetry/Prometheus config.
 
@@ -164,7 +167,7 @@ Our `terraform` skill holds the team baseline. Also install HashiCorp's official
 - Claude Code: `claude plugin marketplace add hashicorp/agent-skills`, then install the terraform plugin
 - Others: `npx skills add hashicorp/agent-skills/plugins/terraform/skills/<skill>`
 
-Requires Python 3.12+ (stdlib only). `sync.sh` is a wrapper for `sync.py`. Re-running is safe: kit files are replaced, your own settings, hooks and permissions are kept.
+`sync.py` requires Python 3.12+ (stdlib only); the installed hooks run on 3.9+. `sync.sh` is a wrapper for `sync.py`. Re-running is safe: kit files are replaced, your own settings, hooks and permissions are kept.
 
 ## Develop the kit
 ```bash

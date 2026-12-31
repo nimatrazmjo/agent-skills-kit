@@ -228,3 +228,29 @@ def test_retired_code_review_skill_is_replaced(tmp_path: Path) -> None:
     assert not (tmp_path / ".claude/skills/code-review").exists()
     assert (tmp_path / ".agents/skills/code-review/SKILL.md").is_file()  # user's own skill stays
     assert (tmp_path / ".claude/skills/kit-review/SKILL.md").is_file()
+
+
+def test_app_repo_gets_container_and_ci_skills_before_it_has_the_files(tmp_path: Path) -> None:
+    write(tmp_path, "package.json", json.dumps({"dependencies": {"@nestjs/core": "12.0.0"}}))
+    out = sync(tmp_path)
+    assert "added for app repos: docker,docker-compose,github-actions" in out
+    for skill in ("docker", "docker-compose", "github-actions", "devops-core"):
+        assert (tmp_path / ".claude/skills" / skill / "SKILL.md").is_file(), skill
+    assert (tmp_path / ".claude/rules/docker.md").is_file()
+
+
+def test_app_repo_with_other_ci_gets_no_github_actions(tmp_path: Path) -> None:
+    write(tmp_path, "package.json", json.dumps({"dependencies": {"react": "19.0.0"}}))
+    write(tmp_path, ".gitlab-ci.yml", "stages: [test]\n")
+    sync(tmp_path)
+    assert (tmp_path / ".claude/skills/docker/SKILL.md").is_file()
+    assert not (tmp_path / ".claude/skills/github-actions").exists()
+
+
+def test_non_app_repo_and_explicit_stacks_get_no_extras(tmp_path: Path) -> None:
+    write(tmp_path, "main.tf", "terraform {}\n")
+    assert "added for app repos" not in sync(tmp_path)
+    assert not (tmp_path / ".claude/skills/docker").exists()
+    write(tmp_path, "package.json", json.dumps({"dependencies": {"react": "19.0.0"}}))
+    sync(tmp_path, "--stacks", "react")
+    assert not (tmp_path / ".claude/skills/docker").exists()
