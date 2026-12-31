@@ -138,6 +138,8 @@ git clone https://github.com/nimatrazmjo/agent-skills-kit ~/agent-skills-kit   #
 ~/agent-skills-kit/sync.sh /path/to/project --all --link    # symlink, local only
 ```
 
+Auto-detection also gives any frontend or backend repo `docker`, `docker-compose` and `github-actions` (not the last if it uses GitLab CI or Azure Pipelines), so "add a Dockerfile" finds its skill. `--stacks` sets an exact list instead.
+
 Language skills are added automatically with their frameworks, or detected from `tsconfig*.json` / `pyproject.toml` / `uv.lock`. Auto-detection also uses `package.json`, `pyproject.toml`/`requirements*.txt`, `Dockerfile`, compose files, `Chart.yaml`, `kustomization.yaml`/k8s YAML, `*.tf`/`*.tofu`, `ansible.cfg`/roles, `.github/workflows`, `.gitlab-ci.yml`, `azure-pipelines.yml`, `argoproj.io` manifests, cloud providers in IaC/`*.bicep`/`cdk.json`, and OpenTelemetry/Prometheus config.
 
 | Output | Used by |

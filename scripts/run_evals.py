@@ -155,7 +155,7 @@ def prepare(case: dict[str, Any]) -> tuple[Path, dict[str, str]]:
     sync._cache.clear()  # keyed by relative path: would return an earlier fixture's files
     detected = set(sync.detect(repo, sync.walk(repo)))
     wanted = {*case.get("expect_skills", []), *case.get("stacks", [])} & set(sync.ALL_STACKS)
-    if wanted - detected:
+    if wanted - detected - set(sync.app_extras(detected)):
         install += ["--stacks", ",".join(s for s in sync.ALL_STACKS if s in detected | wanted)]
     subprocess.run(install, check=True, capture_output=True)
     subprocess.run([*git, "add", "-A"], check=True)
